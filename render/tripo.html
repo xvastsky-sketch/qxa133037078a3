@@ -1,0 +1,98 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+</head><body style="margin:0;background:#eef0f3">
+<canvas id="c"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { BVHLoader } from 'three/addons/loaders/BVHLoader.js';
+
+const q = new URLSearchParams(location.search);
+const W = parseInt(q.get('w')||'720'), H = parseInt(q.get('h')||'1280');
+const renderer = new THREE.WebGLRenderer({canvas:document.getElementById('c'),antialias:true,preserveDrawingBuffer:true});
+renderer.setSize(W,H);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0xeef0f3);
+const camera = new THREE.PerspectiveCamera(32,W/H,0.1,100);
+const half = (q.get('cam')||'full')==='half';
+if (half) { camera.position.set(0,1.24,2.3); camera.lookAt(0,1.14,0); }
+else { camera.position.set(0,1.25,3.6); camera.lookAt(0,0.85,0); }
+const ang = parseFloat(q.get('angle')||'0')*Math.PI/180;
+if (ang) { const p=camera.position; const r=Math.hypot(p.x,p.z);
+  camera.position.set(Math.sin(ang)*r, p.y, Math.cos(ang)*r);
+  camera.lookAt(0, half?1.14:0.85, 0); }
+scene.add(new THREE.HemisphereLight(0xffffff,0x444455,1.6));
+const dir = new THREE.DirectionalLight(0xffffff,2.2); dir.position.set(2,3,3); scene.add(dir);
+
+const bvh = await new BVHLoader().loadAsync(q.get('bvh')||'../out/dance-30beat-white.bvh');
+const clip = bvh.clip, skeleton = bvh.skeleton;
+const holder = new THREE.Group(); holder.add(skeleton.bones[0]); scene.add(holder);
+const mixer = new THREE.AnimationMixer(holder);
+mixer.clipAction(clip).play();
+window.duration = clip.duration;
+
+const gltf = await new GLTFLoader().loadAsync(q.get('glb')||'../white-model-rigged.glb');
+scene.add(gltf.scene);
+let skinned=null;
+gltf.scene.traverse(o=>{ if (o.isSkinnedMesh) skinned=o; });
+const bones = skinned.skeleton.bones;
+const boneByName={}; bones.forEach(b=>boneByName[b.name]=b);
+holder.updateMatrixWorld(true); gltf.scene.updateMatrixWorld(true);
+const bvhByName={}; skeleton.bones.forEach(b=>bvhByName[b.name]=b);
+
+const pairs=[];
+for (const name of Object.keys(boneByName)) {
+  const vb = boneByName[name], bb = bvhByName[name];
+  if (!bb) continue;
+  let align = new THREE.Quaternion();
+  const bChild = bb.children.find(c=>c.name && c.name!=='ENDSITE');
+  if (bChild && boneByName[bChild.name]) {
+    const dB = bChild.getWorldPosition(new THREE.Vector3()).sub(bb.getWorldPosition(new THREE.Vector3())).normalize(); dB.x*=-1;
+    const dV = boneByName[bChild.name].getWorldPosition(new THREE.Vector3()).sub(vb.getWorldPosition(new THREE.Vector3())).normalize();
+    if (dB.lengthSq()>0.5 && dV.lengthSq()>0.5) align.setFromUnitVectors(dV,dB);
+  }
+  pairs.push({name, vb, bb, align,
+    bvhRestWorld: bb.getWorldQuaternion(new THREE.Quaternion()),
+    vrmRestWorld: vb.getWorldQuaternion(new THREE.Quaternion())});
+}
+const depth=n=>{let d=0;while(n.parent){d++;n=n.parent;}return d;};
+pairs.sort((a,b)=>depth(a.vb)-depth(b.vb));
+window.mappedBones = pairs.map(p=>p.name);
+const hipsRestY = boneByName['hips'].position.y;
+mixer.setTime(0); holder.updateMatrixWorld(true);
+const bvhHipsY0 = bvhByName['hips'].position.y || 88;
+
+const tmpQ=new THREE.Quaternion(), tmpQ2=new THREE.Quaternion();
+const camBase = camera.position.clone();
+const camLook = new THREE.Vector3(0, half?1.14:0.85, 0);
+window.renderFrame = (t)=>{
+  if (q.get('cammove')==='beat') {
+    const bpm = parseFloat(q.get('bpm')||'120');
+    const beat = t*bpm/60, p = beat%1;
+    const punch = 0.07*Math.exp(-p*3.5) + 0.05*Math.exp(-(beat%4)*2.0);
+    const sway = 0.05*Math.sin(2*Math.PI*beat/8);
+    const orbit = 0.05*Math.sin(2*Math.PI*beat/16+1.0);
+    const z = camBase.z - punch;
+    camera.position.set(camBase.x+sway+Math.sin(orbit)*z,
+                        camBase.y+0.012*Math.sin(2*Math.PI*beat/2),
+                        Math.cos(orbit)*z);
+    camera.lookAt(camLook);
+  }
+  if (q.get('pose')!=='rest') {
+    mixer.setTime(t);
+    holder.updateMatrixWorld(true);
+    for (const p of pairs) {
+      const bvhWorld = p.bb.getWorldQuaternion(tmpQ);
+      const delta = tmpQ2.copy(bvhWorld).multiply(p.bvhRestWorld.clone().invert()); delta.y*=-1; delta.z*=-1;
+      const targetWorld = delta.multiply(p.align).multiply(p.vrmRestWorld);
+      const parentWorld = p.vb.parent.getWorldQuaternion(new THREE.Quaternion());
+      p.vb.quaternion.copy(parentWorld.invert().multiply(targetWorld));
+      p.vb.updateMatrixWorld(true);
+    }
+    const bvhHips = bvhByName['hips'];
+    const s = hipsRestY / bvhHipsY0;
+    boneByName['hips'].position.set(-bvhHips.position.x*s, bvhHips.position.y*s, bvhHips.position.z*s);
+  }
+  renderer.render(scene,camera);
+};
+window.ready = true;
+</script></body></html>
