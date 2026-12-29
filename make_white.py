@@ -61,6 +61,11 @@ def features_desat(img):
 
 def head_desat(img):
     arr = np.asarray(img.convert("RGB")).astype(np.float32)
+    # 0.2.0: colour_head skin area is white (skin colour moved to
+    # emissive factor); paint normal skin back before desaturating.
+    if np.median(arr.reshape(-1, 3), axis=0).min() > 240:
+        arr = arr / 255.0 * SKIN
+        print("  white-skin head texture: painted skin tone")
     r, g, b = arr[..., 0], arr[..., 1], arr[..., 2]
     lum = lum_of(arr)
     mx, mn = arr.max(axis=-1), arr.min(axis=-1)
@@ -89,6 +94,24 @@ def main():
     # skin_body factor multiplied white texture to skin; now texture
     # carries skin colour itself, so factor must be white or the white
     # underwear would render skin-coloured.
+    # 0.2.0 adds emissive skin glow (emissiveTexture + factor) and
+    # makes colour_head_lit (a shade map) the head base texture.
+    # Normalize back to the 0.1.0 scheme our white model assumes:
+    # no emissive, head base = colour_head.
+    tex_by_image = {t["source"]: i for i, t in enumerate(gltf.get("textures", []))}
+    img_by_name = {im.get("name"): i for i, im in enumerate(gltf.get("images", []))}
+    for mat in gltf.get("materials", []):
+        if mat.get("name") in ("skin_body", "skin_head"):
+            if "emissiveTexture" in mat or "emissiveFactor" in mat:
+                mat.pop("emissiveTexture", None)
+                mat.pop("emissiveFactor", None)
+                print(f"{mat['name']}: emissive stripped")
+        if mat.get("name") == "skin_head" and "colour_head" in img_by_name:
+            want = tex_by_image[img_by_name["colour_head"]]
+            cur = mat["pbrMetallicRoughness"].get("baseColorTexture", {}).get("index")
+            if cur != want:
+                mat["pbrMetallicRoughness"]["baseColorTexture"] = {"index": want}
+                print(f"skin_head baseColorTexture {cur} -> {want} (colour_head)")
     for mat in gltf.get("materials", []):
         if mat.get("name") == "skin_body":
             old = mat["pbrMetallicRoughness"].get("baseColorFactor")

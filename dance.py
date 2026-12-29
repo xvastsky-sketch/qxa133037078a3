@@ -223,6 +223,11 @@ GESTURE_PRESETS = {
              'Ring': (90, 100, 65), 'Little': (90, 100, 65)},
     '托腮': {'Thumb': (15, 10, 5), 'Index': (35, 40, 26), 'Middle': (45, 50, 33),
              'Ring': (55, 60, 40), 'Little': (60, 65, 43)},
+    # cheek-rest fist: full curl, thumb folded hard (generic fist
+    # thumb 45/55/35 hung long beside the cheek in render)
+    '托腮握拳': {'Thumb': (35, 45, 30), 'Index': (75, 100, 65),
+                 'Middle': (75, 100, 65), 'Ring': (75, 100, 65),
+                 'Little': (72, 98, 64)},
     '比耶': {'Thumb': (55, 40, 25), 'Index': (5, 5, 5), 'Middle': (5, 5, 5),
              'Ring': (95, 105, 70), 'Little': (95, 105, 70)},
     '合掌': {'Thumb': (15, 10, 5), 'Index': (5, 5, 5), 'Middle': (5, 5, 5),
@@ -246,14 +251,19 @@ FALLBACK_PRESETS = {
              'Little': (70, 95, 60)},
 }
 OPEN_CURL = (4, 5, 3)
+THUMB_FIST_OPPOSITION_DEG = 0.0
 # P0: motion semantics separated from hand shape. A motion defines the
 # spatial target; hand_shape only picks the finger template.
 MOTION_DEFS = {
     # contact semantics are explicit: jaw = palm UP under the jaw,
     # cheek = palm IN against the cheek. Palm normal must oppose the
     # anchor outward normal; validation below auto-flips backhands.
-    '托腮': dict(kind='contact', anchor='jaw', contact_mode='under_jaw_palm_up',
-                 hand_shape='托腮', gap_cm=0.4),
+    # cheek-rest is a FIST against the jaw angle / cheek band (user
+    # 2026-12-29: open fingers buried in the cheek; generated fist
+    # read correctly). Open-finger template + low midline anchor was
+    # the burial cause, not the atom.
+    '托腮': dict(kind='contact', anchor='jaw', contact_mode='jaw_angle_fist',
+                 hand_shape='托腮握拳', gap_cm=0.3),
     '贴脸': dict(kind='contact', anchor='cheek', contact_mode='cheek_palm_in',
                  hand_shape='自然张开', gap_cm=0.2),
     '捧脸': dict(kind='contact', anchor='cheek', contact_mode='cheek_palm_in',
@@ -263,6 +273,17 @@ MOTION_DEFS = {
 }
 for _g in GESTURE_PRESETS:
     MOTION_DEFS.setdefault(_g, dict(kind='gesture', hand_shape=_g))
+# Jaw-angle fist contact (head-local cm, ax=-1 left / +1 right in
+# Ajian +X-own-right space): anchor raised +1.8cm and moved out
+# +1.0cm vs the old under-jaw point (7.0,-2.8,4.8) into the jaw
+# angle / lower cheek band, so the fist sits beside the cheek
+# instead of fingers spearing into it. Back of hand against the
+# cheek, palm facing out/forward: face_contact sets palm=-normal,
+# so normal points in/up/back. Palm-in fist folded fingers into
+# the cheek mesh (signed dist -3.5cm, mesh probe); palm-out folds
+# them toward camera, visible. tangent = metacarpal direction.
+JAW_CONTACT = dict(anchor=(8.8, -1.2, 6.0), normal=(-0.55, 0.35, -0.75),
+                   tangent=(0.20, 1.0, 0.15), pad_len=4.5)
 def motion_hand_shape(label):
     d = MOTION_DEFS.get(label)
     return d['hand_shape'] if d else label
@@ -953,15 +974,19 @@ def apply_motion_targets(root, joints, by_name, rest_dir, palm_normal,
                 # character left is -X in Ajian (own right +X)
                 ax = -sgn
                 if mdef['anchor'] == 'jaw':
-                    # Fingers point INWARD under the jaw, palm up:
-                    # wrist = anchor - pad*tangent lands lateral of
-                    # the jaw (x~-11 rel head). Old up/outward tangent
-                    # pulled the wrist to the midline throat (x~-1.8)
-                    # with the forearm crossing the neck.
-                    anchor = np.array([ax * 7.0, -2.8, 4.8])
-                    normal = np.array([-ax * 0.30, -0.90, -0.20])
-                    tangent = np.array([-ax * 0.75, 0.25, -0.45])
-                    pad_len = 5.0
+                    # Fist at the jaw angle / cheek band (JAW_CONTACT):
+                    # anchor up+out from the old under-jaw point,
+                    # metacarpals run up along the cheek, curled
+                    # fingers fold against the palm beside the cheek
+                    # instead of pointing into it.
+                    _jc = JAW_CONTACT
+                    anchor = np.array([ax * _jc['anchor'][0],
+                                       _jc['anchor'][1], _jc['anchor'][2]])
+                    normal = np.array([ax * _jc['normal'][0],
+                                       _jc['normal'][1], _jc['normal'][2]])
+                    tangent = np.array([ax * _jc['tangent'][0],
+                                        _jc['tangent'][1], _jc['tangent'][2]])
+                    pad_len = _jc['pad_len']
                 else:
                     anchor = np.array([ax * 7.6, 2.5, 3.5])
                     normal = np.array([ax * 0.85, 0.0, 0.5])
@@ -1060,6 +1085,77 @@ def apply_motion_targets(root, joints, by_name, rest_dir, palm_normal,
     return stats, skip_map, contact_targets
 
 
+def contact_finger_acceptance(root, joints, local_list, hips_list, env,
+                              contact_targets):
+    """Post-collision contact acceptance (hold frames only).
+
+    Per phalanx segment of the contact hand, sample points and test
+    against the oriented head ellipsoid (mesh proxy, same radii as
+    COLLIDERS head):
+    - visibility ratio: length-weighted fraction of samples outside
+      the ellipsoid or in front of its front surface (camera +Z in
+      head-local space). Buried fingers score low even when the pad
+      gap reads 0 -- pad-gap-only acceptance missed the 2026-12-29
+      fingers-in-cheek failure. Targets (柔诗 review): overall
+      >=0.60, index/middle median >=0.70.
+    - phalanx signed distance: approx ellipsoid SDF per sample,
+      negative = inside. Reports min / p5 over hold frames.
+    """
+    head_off = np.array([0, 7.1, 1.1]); head_r = np.array([9.2, 12.6, 10.7])
+    hold = {}
+    for idx, side, _pad_t, _pad_local in contact_targets:
+        if env[idx][1] >= 0.99:
+            hold.setdefault(idx, set()).add(side)
+    vis = {f: [] for f in FINGER_CHAINS}
+    dists = []
+    for idx, sides in sorted(hold.items()):
+        pos, world_q = fk_positions(root, joints, local_list[idx],
+                                    hips_list[idx])
+        R_head = q_to_R(world_q['head'])
+        for side in sides:
+            for fname in FINGER_CHAINS:
+                segs = ('Metacarpal', 'Proximal', 'Distal') if fname == 'Thumb' \
+                    else ('Proximal', 'Intermediate', 'Distal')
+                chain = [pos[f'{side}{fname}{s}'] for s in segs]
+                d = chain[-1] - chain[-2]
+                chain.append(chain[-1] + d / (np.linalg.norm(d) + 1e-9)
+                             * FINGERTIP_EXT_CM[fname])
+                seen = total = 0.0
+                for a, b in zip(chain[:-1], chain[1:]):
+                    seg_len = float(np.linalg.norm(b - a))
+                    for t in (0.125, 0.375, 0.625, 0.875):
+                        p = R_head.T @ (a + (b - a) * t - pos['head'])
+                        rel = p - head_off
+                        u = rel / head_r
+                        f = float(np.linalg.norm(u))
+                        grad = rel / (head_r ** 2) / max(f, 1e-9)
+                        dists.append((f - 1.0) / max(np.linalg.norm(grad), 1e-9))
+                        rem = 1.0 - u[0] ** 2 - u[1] ** 2
+                        front = head_off[2] + head_r[2] * math.sqrt(rem) \
+                            if rem > 0 else -1e9
+                        total += seg_len / 4
+                        if f >= 1.0 or p[2] >= front:
+                            seen += seg_len / 4
+                if total > 0:
+                    vis[fname].append(seen / total)
+    if not dists:
+        return dict(hold_frames=0)
+    per_finger = {f: round(float(np.median(v)), 3) if v else None
+                  for f, v in vis.items()}
+    all_vis = [x for v in vis.values() for x in v]
+    im = vis['Index'] + vis['Middle']
+    dists = np.array(dists)
+    return dict(
+        hold_frames=len(hold),
+        finger_visibility_overall=round(float(np.mean(all_vis)), 3),
+        finger_visibility_index_middle_median=round(float(np.median(im)), 3),
+        finger_visibility_per_finger_median=per_finger,
+        visibility_pass=bool(np.mean(all_vis) >= 0.60
+                             and np.median(im) >= 0.70),
+        phalanx_head_dist_min_cm=round(float(dists.min()), 2),
+        phalanx_head_dist_p5_cm=round(float(np.percentile(dists, 5)), 2),
+        phalanx_inside_frac=round(float((dists < 0).mean()), 3))
+
 def traj_to_bvh_frames(traj, plan, bpm, root, joints, collision=True, demo_motion=False):
     """IK by segment-direction alignment in Ajian coords (+X own right,
     +Y up, +Z forward). Depth is heuristic: hands forward of torso."""
@@ -1151,6 +1247,24 @@ def traj_to_bvh_frames(traj, plan, bpm, root, joints, collision=True, demo_motio
         # image x right = character left; Ajian +X = own right -> negate x
         return np.array([-p2[0] * SHOULDER_CM, -p2[1] * SHOULDER_CM, z])
 
+    # contact side locked per segment (same rule as
+    # apply_motion_targets): only that hand takes the contact
+    # template -- applying fist to both hands made the free hand a
+    # claw with thumb hanging (2026-12-29 fistfix render)
+    contact_side = {}
+    _seg_label, _seg_side = None, None
+    for _i, (_lab, _str) in enumerate(env):
+        _md = MOTION_DEFS.get(_lab)
+        if _md and _md['kind'] == 'contact' and _str > 0.02 \
+                and not _md.get('both'):
+            if _lab != _seg_label:
+                _nose = traj[_i, 0]
+                _seg_side = 'left' if np.linalg.norm(traj[_i, 17] - _nose) \
+                    <= np.linalg.norm(traj[_i, 38] - _nose) else 'right'
+                _seg_label = _lab
+            contact_side[_i] = _seg_side
+        else:
+            _seg_label, _seg_side = None, None
     raw_local, hips_list = [], []
     limit_stats = {}
     for i in range(n):
@@ -1253,8 +1367,11 @@ def traj_to_bvh_frames(traj, plan, bpm, root, joints, collision=True, demo_motio
         label, strength = env[i]
         for side, hand in (('left', lh), ('right', rh)):
             bw = b[9] if side == 'left' else b[10]
+            side_label, side_strength = label, strength
+            if i in contact_side and contact_side[i] != side:
+                side_label, side_strength = '未分类', 0.0
             curls, conf, tmpl_name, streak = modulator.update(
-                side, hand, bw, label, strength)
+                side, hand, bw, side_label, side_strength)
             finger_stats['conf'].append(round(conf, 3))
             finger_stats['templates'][tmpl_name] = \
                 finger_stats['templates'].get(tmpl_name, 0) + 1
@@ -1292,6 +1409,15 @@ def traj_to_bvh_frames(traj, plan, bpm, root, joints, collision=True, demo_motio
                     if np.linalg.norm(axis) < 0.1:
                         axis = np.array([0, 0, 1.0])
                     local_q[jname] = qaxis(axis, math.radians(curl[k]))
+                    if fname == 'Thumb' and segname == 'Metacarpal' \
+                            and tmpl_name in ('托腮握拳', '握拳'):
+                        # thumb opposition: curl alone leaves the thumb
+                        # hanging as a long hook beside the fist;
+                        # rotate the metacarpal across the palm
+                        local_q[jname] = qmul(
+                            qaxis(rest_dir[f'{side}Hand'],
+                                  math.radians(THUMB_FIST_OPPOSITION_DEG)),
+                            local_q[jname])
                     world_q[jname] = qmul(world_q[j.parent.name], local_q[jname])
         # joint-limit clamp, then temporal smoothing (anti-jitter)
         for name in list(local_q):
@@ -1395,6 +1521,8 @@ def traj_to_bvh_frames(traj, plan, bpm, root, joints, collision=True, demo_motio
             float(np.percentile(_hold, 95)), 2)
         motion_stats['contact_gap_hold_mean_cm'] = round(
             float(np.mean(_hold)), 2)
+    motion_stats['contact_acceptance'] = contact_finger_acceptance(
+        root, joints, local_list, hips_list, env, contact_targets)
     frames = []
     for local_q, hips_pos in zip(local_list, hips_list):
         frame = {name: q_to_euler_zxy(q) for name, q in local_q.items()}
