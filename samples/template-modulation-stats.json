@@ -1,0 +1,258 @@
+{
+ "bpm": 129.2,
+ "beats": 9,
+ "frames": 133,
+ "gestures": [
+  "未分类",
+  "未分类",
+  "比心",
+  "比心",
+  "比心",
+  "托腮",
+  "比心",
+  "比心"
+ ],
+ "collision": {
+  "before": {
+   "frames": 133,
+   "frames_penetrating": 64,
+   "points_penetrating": 157,
+   "max_depth_cm": 7.95
+  },
+  "after": {
+   "frames": 133,
+   "frames_penetrating": 14,
+   "points_penetrating": 18,
+   "max_depth_cm": 4.91
+  },
+  "corrected_side_frames": 170,
+  "correction_cm_mean": 2.23,
+  "correction_cm_p95": 10.24,
+  "correction_cm_max": 12.86,
+  "correction_jump_cm_max": 3.78,
+  "large_corrections": [
+   {
+    "frame": 3,
+    "t_s": 0.1,
+    "side": "right",
+    "correction_cm": 8.1
+   },
+   {
+    "frame": 4,
+    "t_s": 0.13,
+    "side": "right",
+    "correction_cm": 8.9
+   },
+   {
+    "frame": 5,
+    "t_s": 0.17,
+    "side": "right",
+    "correction_cm": 9.7
+   },
+   {
+    "frame": 6,
+    "t_s": 0.2,
+    "side": "right",
+    "correction_cm": 10.3
+   },
+   {
+    "frame": 7,
+    "t_s": 0.23,
+    "side": "right",
+    "correction_cm": 10.6
+   },
+   {
+    "frame": 8,
+    "t_s": 0.27,
+    "side": "right",
+    "correction_cm": 10.2
+   },
+   {
+    "frame": 9,
+    "t_s": 0.3,
+    "side": "right",
+    "correction_cm": 11.8
+   },
+   {
+    "frame": 10,
+    "t_s": 0.33,
+    "side": "right",
+    "correction_cm": 10.7
+   },
+   {
+    "frame": 11,
+    "t_s": 0.37,
+    "side": "right",
+    "correction_cm": 10.3
+   },
+   {
+    "frame": 12,
+    "t_s": 0.4,
+    "side": "right",
+    "correction_cm": 10.0
+   },
+   {
+    "frame": 13,
+    "t_s": 0.43,
+    "side": "right",
+    "correction_cm": 10.0
+   },
+   {
+    "frame": 14,
+    "t_s": 0.47,
+    "side": "right",
+    "correction_cm": 10.0
+   },
+   {
+    "frame": 15,
+    "t_s": 0.5,
+    "side": "right",
+    "correction_cm": 10.3
+   },
+   {
+    "frame": 16,
+    "t_s": 0.53,
+    "side": "right",
+    "correction_cm": 10.4
+   },
+   {
+    "frame": 17,
+    "t_s": 0.57,
+    "side": "right",
+    "correction_cm": 10.5
+   },
+   {
+    "frame": 18,
+    "t_s": 0.6,
+    "side": "right",
+    "correction_cm": 10.1
+   },
+   {
+    "frame": 19,
+    "t_s": 0.63,
+    "side": "right",
+    "correction_cm": 9.5
+   },
+   {
+    "frame": 20,
+    "t_s": 0.67,
+    "side": "right",
+    "correction_cm": 11.8
+   },
+   {
+    "frame": 21,
+    "t_s": 0.7,
+    "side": "right",
+    "correction_cm": 12.7
+   },
+   {
+    "frame": 22,
+    "t_s": 0.73,
+    "side": "right",
+    "correction_cm": 12.9
+   },
+   {
+    "frame": 23,
+    "t_s": 0.77,
+    "side": "right",
+    "correction_cm": 12.6
+   },
+   {
+    "frame": 24,
+    "t_s": 0.8,
+    "side": "right",
+    "correction_cm": 11.3
+   },
+   {
+    "frame": 25,
+    "t_s": 0.83,
+    "side": "right",
+    "correction_cm": 10.1
+   },
+   {
+    "frame": 26,
+    "t_s": 0.87,
+    "side": "right",
+    "correction_cm": 8.4
+   },
+   {
+    "frame": 47,
+    "t_s": 1.57,
+    "side": "right",
+    "correction_cm": 8.8
+   },
+   {
+    "frame": 48,
+    "t_s": 1.6,
+    "side": "right",
+    "correction_cm": 9.3
+   },
+   {
+    "frame": 49,
+    "t_s": 1.63,
+    "side": "right",
+    "correction_cm": 9.3
+   },
+   {
+    "frame": 50,
+    "t_s": 1.67,
+    "side": "right",
+    "correction_cm": 8.6
+   },
+   {
+    "frame": 53,
+    "t_s": 1.77,
+    "side": "left",
+    "correction_cm": 9.0
+   },
+   {
+    "frame": 54,
+    "t_s": 1.8,
+    "side": "left",
+    "correction_cm": 9.9
+   },
+   {
+    "frame": 55,
+    "t_s": 1.83,
+    "side": "left",
+    "correction_cm": 10.2
+   },
+   {
+    "frame": 56,
+    "t_s": 1.87,
+    "side": "left",
+    "correction_cm": 10.0
+   },
+   {
+    "frame": 57,
+    "t_s": 1.9,
+    "side": "left",
+    "correction_cm": 9.7
+   }
+  ]
+ },
+ "fingers": {
+  "templates": {
+   "自然半弯": 53,
+   "自然张开": 38,
+   "比心": 128,
+   "握拳": 5,
+   "托腮": 42
+  },
+  "low_hold_frames": 5,
+  "claw_before": 317,
+  "claw_after": 0,
+  "finger_frames": 1330,
+  "swaps_prevented": 0,
+  "palm_flip_holds": 40,
+  "conf_mean": 0.983,
+  "conf_low_frac": 0.019
+ },
+ "frame_diff": {
+  "median": 2.88,
+  "p95": 5.7,
+  "max": 8.69
+ },
+ "qwen_screen": "qwen3.7-plus 7帧手部裁切: 无扭曲爪形反折、无多手、无穿模 (2719 token)",
+ "note": "collision residual pre-existing on this segment: old code identical 17 frames; new solver 14"
+}
