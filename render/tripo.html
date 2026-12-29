@@ -11,10 +11,11 @@ const q = new URLSearchParams(location.search);
 const W = parseInt(q.get('w')||'720'), H = parseInt(q.get('h')||'1280');
 const renderer = new THREE.WebGLRenderer({canvas:document.getElementById('c'),antialias:true,preserveDrawingBuffer:true});
 renderer.setSize(W,H);
-const scene = new THREE.Scene(); scene.background = new THREE.Color(0xeef0f3);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(parseInt(q.get('bg')||'eef0f3',16));
 const camera = new THREE.PerspectiveCamera(32,W/H,0.1,100);
-const half = (q.get('cam')||'full')==='half';
-if (half) { camera.position.set(0,1.24,2.3); camera.lookAt(0,1.14,0); }
+const half = (q.get('cam')||'full')!=='full';
+if (q.get('cam')==='close') { camera.position.set(0,1.32,1.78); camera.lookAt(0,1.17,0); }
+else if (half) { camera.position.set(0,1.24,2.3); camera.lookAt(0,1.14,0); }
 else { camera.position.set(0,1.25,3.6); camera.lookAt(0,0.85,0); }
 const ang = parseFloat(q.get('angle')||'0')*Math.PI/180;
 if (ang) { const p=camera.position; const r=Math.hypot(p.x,p.z);
@@ -50,9 +51,43 @@ for (const name of Object.keys(boneByName)) {
     const dV = boneByName[bChild.name].getWorldPosition(new THREE.Vector3()).sub(vb.getWorldPosition(new THREE.Vector3())).normalize();
     if (dB.lengthSq()>0.5 && dV.lengthSq()>0.5) align.setFromUnitVectors(dV,dB);
   }
-  pairs.push({name, vb, bb, align,
+  pairs.push({name, vb, bb, align, hasChild: !!(bChild && boneByName[bChild.name]),
     bvhRestWorld: bb.getWorldQuaternion(new THREE.Quaternion()),
     vrmRestWorld: vb.getWorldQuaternion(new THREE.Quaternion())});
+}
+// Claude review render fixes:
+// 1) leaf bones (finger distals) have no child: identity align bends the
+//    fingertip when rest poses differ. Inherit the parent's align.
+// 2) wrist align from a full frame (middle-finger direction + index-to-
+//    little spread) instead of first-child direction only, which left
+//    wrist twist unconstrained.
+const pairByName={}; pairs.forEach(p=>pairByName[p.name]=p);
+for (const p of pairs) {
+  if (!p.hasChild) {
+    let anc=p.vb.parent;
+    while (anc && !pairByName[anc.name]) anc=anc.parent;
+    if (anc) p.align = pairByName[anc.name].align.clone();
+  }
+}
+function frameQuat(midDir, spread) {
+  const e1=midDir.clone().normalize();
+  const e2=spread.clone().addScaledVector(e1,-spread.dot(e1)).normalize();
+  const e3=new THREE.Vector3().crossVectors(e1,e2);
+  const m=new THREE.Matrix4().makeBasis(e1,e2,e3);
+  return new THREE.Quaternion().setFromRotationMatrix(m);
+}
+for (const side of ['left','right']) {
+  const wp=pairByName[side+'Hand'];
+  if (!wp) continue;
+  const wpB=wp.bb.getWorldPosition(new THREE.Vector3());
+  const midB=bvhByName[side+'MiddleProximal'].getWorldPosition(new THREE.Vector3()).sub(wpB); midB.x*=-1;
+  const sprB=bvhByName[side+'IndexProximal'].getWorldPosition(new THREE.Vector3())
+    .sub(bvhByName[side+'LittleProximal'].getWorldPosition(new THREE.Vector3())); sprB.x*=-1;
+  const wpV=wp.vb.getWorldPosition(new THREE.Vector3());
+  const midV=boneByName[side+'MiddleProximal'].getWorldPosition(new THREE.Vector3()).sub(wpV);
+  const sprV=boneByName[side+'IndexProximal'].getWorldPosition(new THREE.Vector3())
+    .sub(boneByName[side+'LittleProximal'].getWorldPosition(new THREE.Vector3()));
+  wp.align = frameQuat(midB,sprB).multiply(frameQuat(midV,sprV).invert());
 }
 const depth=n=>{let d=0;while(n.parent){d++;n=n.parent;}return d;};
 pairs.sort((a,b)=>depth(a.vb)-depth(b.vb));
@@ -94,5 +129,27 @@ window.renderFrame = (t)=>{
   }
   renderer.render(scene,camera);
 };
+// expression channel: ?expr=blink:0.8,smile:0.7,a:0.5 (morph target names
+// on face mesh: blinkLeft/Right, joy, smile, a/i/u/e/o, lookLeft...)
+window.setExpr = (spec)=>{
+  const applied={};
+  gltf.scene.traverse(o=>{
+    if (!o.isMesh || !o.morphTargetDictionary) return;
+    for (const part of String(spec).split(',')) {
+      const [name,val]=part.split(':'); const v=parseFloat(val??'1');
+      const names = name==='blink' ? ['blinkLeft','blinkRight']
+                  : name==='happy' ? ['joy','smile'] : [name];
+      for (const n of names) {
+        const idx=o.morphTargetDictionary[n];
+        if (idx!==undefined) { o.morphTargetInfluences[idx]=v; applied[n]=v; }
+      }
+    }
+  });
+  return applied;
+};
+window.exprNames = [];
+gltf.scene.traverse(o=>{ if(o.isMesh&&o.morphTargetDictionary)
+  window.exprNames.push(...Object.keys(o.morphTargetDictionary)); });
+if (q.get('expr')) window.setExpr(q.get('expr'));
 window.ready = true;
 </script></body></html>

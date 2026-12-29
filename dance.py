@@ -221,8 +221,8 @@ FINGER_CHAINS = {  # hand landmark chains: thumb,index,middle,ring,little
 GESTURE_PRESETS = {
     '比心': {'Thumb': (35, 20, 10), 'Index': (40, 45, 30), 'Middle': (85, 95, 60),
              'Ring': (90, 100, 65), 'Little': (90, 100, 65)},
-    '托腮': {'Thumb': (25, 15, 5), 'Index': (30, 35, 20), 'Middle': (45, 55, 35),
-             'Ring': (60, 70, 45), 'Little': (65, 75, 50)},
+    '托腮': {'Thumb': (15, 10, 5), 'Index': (35, 40, 26), 'Middle': (45, 50, 33),
+             'Ring': (55, 60, 40), 'Little': (60, 65, 43)},
     '比耶': {'Thumb': (55, 40, 25), 'Index': (5, 5, 5), 'Middle': (5, 5, 5),
              'Ring': (95, 105, 70), 'Little': (95, 105, 70)},
     '合掌': {'Thumb': (15, 10, 5), 'Index': (5, 5, 5), 'Middle': (5, 5, 5),
@@ -249,9 +249,15 @@ OPEN_CURL = (4, 5, 3)
 # P0: motion semantics separated from hand shape. A motion defines the
 # spatial target; hand_shape only picks the finger template.
 MOTION_DEFS = {
-    '托腮': dict(kind='contact', anchor='jaw', hand_shape='托腮', gap_cm=0.2),
-    '贴脸': dict(kind='contact', anchor='cheek', hand_shape='自然张开', gap_cm=0.2),
-    '捧脸': dict(kind='contact', anchor='cheek', hand_shape='自然张开', gap_cm=0.2, both=True),
+    # contact semantics are explicit: jaw = palm UP under the jaw,
+    # cheek = palm IN against the cheek. Palm normal must oppose the
+    # anchor outward normal; validation below auto-flips backhands.
+    '托腮': dict(kind='contact', anchor='jaw', contact_mode='under_jaw_palm_up',
+                 hand_shape='托腮', gap_cm=0.4),
+    '贴脸': dict(kind='contact', anchor='cheek', contact_mode='cheek_palm_in',
+                 hand_shape='自然张开', gap_cm=0.2),
+    '捧脸': dict(kind='contact', anchor='cheek', contact_mode='cheek_palm_in',
+                 hand_shape='自然张开', gap_cm=0.2, both=True),
     '推胸': dict(kind='push_front', hand_shape='自然张开', travel_cm=24.0,
                  chest_cm=3.0, chest_lead_beats=0.125),
 }
@@ -400,6 +406,11 @@ class FingerModulator:
             elif 4 <= streak <= 9:
                 a = (streak - 3) / 7.0
                 s_target = (1 - a) * st['s'][fname] + a * max(strength, 0.55)
+            # contact motions lock the template: landmark confidence
+            # otherwise leaves only 10-25% template weight (Claude review)
+            if label in MOTION_DEFS and MOTION_DEFS[label]['kind'] == 'contact' \
+                    and strength > 0.25:
+                s_target = 1.0
             # smooth + rate limit (max 0.12/frame)
             prev = st['s'][fname]
             s_new = prev + float(np.clip(0.45 * (s_target - prev), -0.12, 0.12))
@@ -487,6 +498,10 @@ COLLIDERS = [  # (name, anchor joint, centre offset cm, radii cm)
     ('abdomen', 'chest', (0, -3.4, 4.2), (11.8, 16.0, 8.9)),
     ('chest', 'chest', (0, -1.3, 4.2), (11.2, 10.0, 11.3)),
     ('shoulders', 'neck', (0, -5.0, 2.0), (15.5, 8.0, 8.5)),
+    # throat/neck: NOT contact-exempt. Without it the jaw-contact wrist
+    # sat on the midline in front of the throat (x~-1.8cm rel head)
+    # and the forearm crossed the neck (user screenshot 2026-12-29).
+    ('neck', 'neck', (0, 4.5, 0.5), (4.8, 6.0, 4.8)),
     ('head', 'head', (0, 7.1, 1.1), (9.2, 12.6, 10.7)),
 ]
 # margins after scan (out/margin-scan.json): suggested x0.75 keeps
@@ -494,7 +509,8 @@ COLLIDERS = [  # (name, anchor joint, centre offset cm, radii cm)
 # ellipsoids overhang mesh front by ~0.6cm); x0.5 also 0 but thinner
 # safety, 0.3 flat fails (8 penetrating frames).
 COLLISION_MARGINS = {'elbow': 1.5, 'upperarm': 1.5, 'forearm': 1.5,
-                     'wrist': 1.65, 'palm': 1.05, 'fingertip': 0.9}
+                     'wrist': 1.65, 'palm': 1.05, 'fingertip': 0.9,
+                     'fingermid': 0.9}
 # distal joint -> fingertip extension, measured per finger on v3 mesh
 FINGERTIP_EXT_CM = {'Thumb': 2.86, 'Index': 2.27, 'Middle': 2.48,
                     'Ring': 2.33, 'Little': 1.89}
@@ -510,6 +526,35 @@ def q_to_R(q):
                      [2*(x*z-y*w),2*(y*z+x*w),1-2*(x*x+y*y)]])
 def R_to_q(R):
     return mt.qwxyz(np.asarray(R,float))
+
+def wrist_frame_quat(rest_dir_hand, rest_palm_normal, middle_dir, spread_dir):
+    """Full wrist frame (auto-solve, no guessed twist).
+
+    Desired frame: middle-finger direction (wrist->middle MCP) +
+    index->little spread direction. Palm normal = cross(spread,
+    middle), matching the rest-geometry convention used for
+    palm_normal. Returns (world_quat, palm_normal_world, quality)
+    or None when the hand is edge-on / degenerate (spread too
+    short vs middle length -> normal unreliable, caller holds last).
+    """
+    m = np.asarray(middle_dir, float); sp = np.asarray(spread_dir, float)
+    lm, ls = np.linalg.norm(m), np.linalg.norm(sp)
+    if lm < 1e-6 or ls < 1e-6:
+        return None
+    quality = float(ls / lm)
+    if quality < 0.35:  # edge-on palm: spread collapses in 2D
+        return None
+    m = m / lm
+    n = np.cross(sp / ls, m)
+    ln = np.linalg.norm(n)
+    if ln < 0.35:
+        return None
+    n = n / ln
+    R = mt.palm_rotation(rest_dir_hand, rest_palm_normal, m, n)
+    return R_to_q(R), n, quality
+
+def palm_world_normal(world_q_hand, rest_palm_normal):
+    return qrot(world_q_hand, np.asarray(rest_palm_normal, float))
 # neutral 3D five points (nose, L/R eye, L/R ear), cm, head-local
 FACE5_NEUTRAL = np.array([[0,0,4.5],[-3.2,2.2,2.0],[3.2,2.2,2.0],
                           [-7.0,1.0,-1.0],[7.0,1.0,-1.0]], float)
@@ -519,10 +564,8 @@ def head_pose_quats(traj):
     out=[]; prev=np.array([1.,0,0,0]); stats=dict(ok=0,held=0,yaw=[],resid=[])
     for i in range(len(traj)):
         b=traj[i,:17]; face=b[[0,1,2,3,4]].copy()
-        # image x right = character left; mirror x to character frame
-        face[:,0]*=-1
-        # order nose,left eye,right eye,left ear,right ear in char frame:
-        face=face[[0,2,1,4,3]]
+        # face5_weak already flips internally; flipping here too mirrored
+        # yaw/roll (input yaw+30 -> output -30, Claude review)
         res=None
         try: res=mt.face5_weak(face, FACE5_NEUTRAL)
         except Exception: res=None
@@ -530,13 +573,18 @@ def head_pose_quats(traj):
             q=prev; stats['held']+=1
         else:
             R,resid,cond=res; stats['ok']+=1; stats['resid'].append(resid)
-            # R maps neutral->observed in image-ish axes (x right,y up);
-            # convert: char x=-img x already applied, z forward = cross
-            q=R_to_q(R)
-            q,_h,_e=clamp_joint(q,60.0)
+            # gain decomposition: weak-perspective yaw is compressed;
+            # amplify yaw x1.6 (cap 35deg), roll x1.3 (cap 20deg),
+            # pitch cap 20deg (Claude review)
+            f=R@np.array([0,0,1.])
+            yaw=float(np.clip(1.6*math.atan2(f[0],f[2]),-0.61,0.61))
+            pitch=float(np.clip(math.asin(np.clip(-f[1],-1,1)),-0.35,0.35))
+            roll=float(np.clip(1.3*math.atan2(R[1,0],R[1,1]),-0.35,0.35))
+            q=qmul(qaxis([0,1,0],yaw),
+                   qmul(qaxis([1,0,0],pitch),qaxis([0,0,1],roll)))
             if q@prev<0: q=-q
-            q=qslerp(prev,q,0.55); prev=q
-            stats['yaw'].append(float(np.degrees(np.arctan2(R[0,2],R[2,2]))))
+            q=qslerp(prev,q,0.75); prev=q
+            stats['yaw'].append(float(np.degrees(yaw)))
         out.append(q)
     stats['yaw_mean_abs']=round(float(np.mean(np.abs(stats['yaw']))),1) if stats['yaw'] else 0
     stats['yaw_max_abs']=round(float(np.max(np.abs(stats['yaw']))),1) if stats['yaw'] else 0
@@ -611,43 +659,71 @@ def hand_test_points(side, pos):
             else pos[f'{side}ThumbProximal']
         direction = distal - mid
         direction = direction / (np.linalg.norm(direction) + 1e-9)
+        # intermediate joint too: fingertip-only checks miss mid-segment
+        # penetration (Claude review acceptance)
+        pts.append(('fingermid', mid))
         pts.append(('fingertip', distal + direction * FINGERTIP_EXT_CM[fname]))
     return pts
 
-def deepest_push(pts, colliders, margins):
-    """Deepest (largest) push among points; returns (kind, push, depth)."""
-    best = (None, None, 0.0)
+def deepest_push(pts, colliders, margins, skip_head=False):
+    """Deepest (largest) push among points; returns (kind, push, depth).
+    skip_head: contact hand (weight>0.5) palm/finger points are exempt
+    from the head collider, else margin push-out destroys the contact
+    (gap 0.4cm << palm margin 1.05cm). Head never uses prefer_forward."""
+    best = (None, None, 0.0, None)
     for kind, p in pts:
         for _name, center, radii, R in colliders:
+            # wrist included and shoulders too: measured hold gap was
+            # 4.33cm with palm/fingertip-only exemption (wrist pushed
+            # out of head/shoulders ellipsoids); forearm/elbow still
+            # corrected so the arm cannot cut through the torso
+            if _name in ('head', 'shoulders') and skip_head and kind in \
+                    ('palm', 'fingertip', 'fingermid', 'wrist'):
+                continue
+            fwd = _name not in ('head', 'neck') and kind not in \
+                ('elbow', 'forearm', 'upperarm')
             push = oriented_ellipsoid_push(p, center, radii, R, margins[kind],
-                                  prefer_forward=kind not in
-                                  ('elbow', 'forearm', 'upperarm'))
+                                  prefer_forward=fwd)
             if push is not None and np.linalg.norm(push) > best[2]:
-                best = (kind, push, float(np.linalg.norm(push)))
+                best = (kind, push, float(np.linalg.norm(push)), _name)
     return best
 
-def penetration_stats(root, joints, local_list, hips_list):
-    """Frames/points with hand points inside the unexpanded colliders."""
+def penetration_stats(root, joints, local_list, hips_list, skip_map=None):
+    """Frames/points inside unexpanded colliders. Contact-exempt
+    head palm/finger points (skip_map frame->sides) counted separately:
+    the jaw anchor sits inside the head ellipsoid by design."""
     zero = {k: 0.0 for k in COLLISION_MARGINS}
     frames_hit, points_hit, max_depth = 0, 0, 0.0
-    for local_q, hips_pos in zip(local_list, hips_list):
+    exempt_points, exempt_max = 0, 0.0
+    for idx, (local_q, hips_pos) in enumerate(zip(local_list, hips_list)):
         pos, world_q = fk_positions(root, joints, local_q, hips_pos)
         colliders = collider_set(pos, world_q)
         hit = False
+        skip = (skip_map or {}).get(idx, ())
         for side in ('left', 'right'):
             for kind, p in hand_test_points(side, pos):
                 for _n, center, radii, R in colliders:
                     push = oriented_ellipsoid_push(p, center, radii, R, zero[kind])
                     if push is not None:
-                        points_hit += 1; hit = True
-                        max_depth = max(max_depth, float(np.linalg.norm(push)))
+                        depth = float(np.linalg.norm(push))
+                        if _n in ('head', 'shoulders') and side in skip \
+                                and kind in ('palm', 'fingertip',
+                                             'fingermid', 'wrist'):
+                            exempt_points += 1
+                            exempt_max = max(exempt_max, depth)
+                        else:
+                            points_hit += 1; hit = True
+                            max_depth = max(max_depth, depth)
                         break
         frames_hit += 1 if hit else 0
     return dict(frames=len(local_list), frames_penetrating=frames_hit,
                 points_penetrating=points_hit,
-                max_depth_cm=round(max_depth, 2))
+                max_depth_cm=round(max_depth, 2),
+                exempt_contact_points=exempt_points,
+                exempt_contact_max_depth_cm=round(exempt_max, 2))
 
-def collision_correct_frame(root, joints, by_name, rest_dir, local_q, hips_pos):
+def collision_correct_frame(root, joints, by_name, rest_dir, local_q, hips_pos,
+                            skip_head_sides=()):
     """Push both hands out of the torso; returns per-side correction cm."""
     corrections = {}
     for side in ('left', 'right'):
@@ -662,22 +738,38 @@ def collision_correct_frame(root, joints, by_name, rest_dir, local_q, hips_pos):
         l2 = np.linalg.norm(by_name[f'{side}Hand'].offset)
         outward = np.array([-1.0, 0, 0]) if side == 'left' \
             else np.array([1.0, 0, 0])  # Ajian +X = own right
-        for _ in range(20):  # move wrist/elbow pole; fingers untouched
+        for _ in range(40):  # move wrist/elbow pole; fingers untouched
             pos, world_q = fk_positions(root, joints, local_q, hips_pos)
             colliders = collider_set(pos, world_q)
             pts = hand_test_points(side, pos)
-            elbow_push = deepest_push([pts[0]], colliders, COLLISION_MARGINS)
-            hand_push = deepest_push(pts[1:], colliders, COLLISION_MARGINS)
+            skip = side in skip_head_sides
+            elbow_push = deepest_push([pts[0]], colliders, COLLISION_MARGINS,
+                                      skip_head=skip)
+            hand_push = deepest_push(pts[1:], colliders, COLLISION_MARGINS,
+                                     skip_head=skip)
             if elbow_push[1] is None and hand_push[1] is None:
                 break
             if elbow_push[1] is not None:
                 # pole push alone loses magnitude (pole is normalised and
                 # the elbow sits on a fixed circle); also shift the wrist
-                # out+forward so the whole circle leaves the torso
+                # out+forward so the whole circle leaves the torso.
+                # Contact side: wrist is locked to the face anchor, only
+                # the elbow pole moves (wrist shift cost 4.35cm gap).
                 elbow_t = elbow_t + elbow_push[1] * 1.5
-                wrist_t = wrist_t + elbow_push[1] * 0.5 \
-                    + outward * 0.8 + np.array([0, 0, 0.6])
-            if hand_push[1] is not None:
+                if not skip:
+                    wrist_t = wrist_t + elbow_push[1] * 0.5 \
+                        + outward * 0.8 + np.array([0, 0, 0.6])
+            if skip:
+                # contact wrist is locked to the jaw anchor EXCEPT for
+                # the neck/throat collider, which is never exempt:
+                # push the wrist out of the throat, biased outward so
+                # it leaves laterally under the jaw, not just forward
+                neck_push = deepest_push(
+                    pts[1:], [c for c in colliders if c[0] == 'neck'],
+                    COLLISION_MARGINS, skip_head=False)
+                if neck_push[1] is not None:
+                    wrist_t = wrist_t + neck_push[1] + outward * 1.0
+            elif hand_push[1] is not None:
                 wrist_t = wrist_t + hand_push[1]
                 if hand_push[0] in ('upperarm', 'forearm'):
                     wrist_t = wrist_t + outward * 0.6 \
@@ -688,7 +780,7 @@ def collision_correct_frame(root, joints, by_name, rest_dir, local_q, hips_pos):
             rel = wrist_t - shoulder
             dist = np.linalg.norm(rel)
             max_d = 0.98 * (l1 + l2)
-            if dist > max_d:
+            if dist > max_d and not skip:
                 wrist_t = shoulder + rel * max_d / dist \
                     + outward * 1.2 + np.array([0, 0, 0.8])
                 rel = wrist_t - shoulder
@@ -750,14 +842,34 @@ def collision_correct_frame(root, joints, by_name, rest_dir, local_q, hips_pos):
 
 
 def apply_motion_targets(root, joints, by_name, rest_dir, palm_normal,
-                         local_list, hips_list, env, traj, bpm):
+                         local_list, hips_list, env, traj, bpm,
+                         only_contact=False, head_bias=True):
     """P0/P2/P3: spatial targets via public solve_arm IK.
     Contact: head-local anchor, 2mm gap, approach/hold/release by
     envelope weight. Push: both palms +24cm forward, chest +3cm
     leading by 0.125 beat (hips/spine pitch + z shift)."""
     import dance as _self  # joint_limit/ellipsoid_push for mt.solve_arm
     stats = dict(contact_frames=0, contact_solved=0, push_frames=0,
-                 push_solved=0, push_travel_cm=[], contact_gap_cm=[])
+                 push_solved=0, push_travel_cm=[], contact_gap_cm=[],
+                 palm_dot=[], palm_flips_fixed=0, palm_backhand_after=0)
+    # (frame, side) -> head-collider exemption for collision pass;
+    # contact targets recorded for post-collision gap measurement
+    skip_map, contact_targets = {}, []
+    # lock contact side for the whole segment (per-frame choice can
+    # jump hands mid-contact, Claude review)
+    locked_side = {}
+    _seg_label, _seg_side = None, None
+    for _i, (_lab, _str) in enumerate(env):
+        _md = MOTION_DEFS.get(_lab)
+        if _md and _md['kind'] == 'contact' and _str > 0.02:
+            if _lab != _seg_label:
+                _nose = traj[_i, 0]
+                _seg_side = 'left' if np.linalg.norm(traj[_i, 17] - _nose) \
+                    <= np.linalg.norm(traj[_i, 38] - _nose) else 'right'
+                _seg_label = _lab
+            locked_side[_i] = _seg_side
+        else:
+            _seg_label, _seg_side = None, None
     prev = {}
     beat_frames = FPS * 60.0 / bpm
     for idx, (local_q, (label, strength)) in enumerate(zip(local_list, env)):
@@ -819,27 +931,43 @@ def apply_motion_targets(root, joints, by_name, rest_dir, palm_normal,
             return sol
         if mdef['kind'] == 'contact':
             stats['contact_frames'] += 1
-            # side: hand nearer nose in 2D, unless both
-            nose = traj[idx, 0]
-            dl = np.linalg.norm(traj[idx, 17] - nose)
-            dr = np.linalg.norm(traj[idx, 38] - nose)
             sides = ('left', 'right') if mdef.get('both') else \
-                (('left',) if dl <= dr else ('right',))
+                (locked_side.get(idx, 'left'),)
+            # cheek-rest bias (not for 捧脸): tilt head 12deg toward the
+            # resting hand and turn face slightly away, exposing the
+            # rested cheek; applied before reading R_head, then re-FK
+            if head_bias and label == '托腮' and len(sides) == 1:
+                _ax = -1.0 if sides[0] == 'left' else 1.0
+                _w = float(np.clip(strength, 0, 1))
+                _w = _w * _w * (3 - 2 * _w)
+                th = math.radians(12) * (-_ax) * _w
+                local_q['head'] = qmul(local_q['head'],
+                    qmul(qaxis([0, 1, 0], th), qaxis([0, 0, 1], th)))
+                pos, world_q = fk_positions(root, joints, local_q,
+                                            hips_list[idx])
+                colliders = collider_set(pos, world_q)
+                oriented = [(nm, c, R, r) for nm, c, r, R in colliders]
             R_head = q_to_R(world_q['head'])
-            # active side-face bias: yaw head toward hand 25deg at hold
             for side in sides:
                 sgn = 1.0 if side == 'left' else -1.0  # Ajian +X own right; left cheek -X? verified by anchor sign below
                 # character left is -X in Ajian (own right +X)
                 ax = -sgn
                 if mdef['anchor'] == 'jaw':
-                    anchor = np.array([ax * 6.5, -3.5, 3.0])
-                    normal = np.array([ax * 0.3, -1.0, 0.3])
-                    tangent = np.array([ax * 0.85, 0.15, 0.5])
+                    # Fingers point INWARD under the jaw, palm up:
+                    # wrist = anchor - pad*tangent lands lateral of
+                    # the jaw (x~-11 rel head). Old up/outward tangent
+                    # pulled the wrist to the midline throat (x~-1.8)
+                    # with the forearm crossing the neck.
+                    anchor = np.array([ax * 7.0, -2.8, 4.8])
+                    normal = np.array([-ax * 0.30, -0.90, -0.20])
+                    tangent = np.array([-ax * 0.75, 0.25, -0.45])
+                    pad_len = 5.0
                 else:
                     anchor = np.array([ax * 7.6, 2.5, 3.5])
                     normal = np.array([ax * 0.85, 0.0, 0.5])
                     tangent = np.array([0.0, 1.0, 0.25])
-                pad_local = rest_dir[f'{side}Hand'] * 7.5
+                    pad_len = 7.5
+                pad_local = rest_dir[f'{side}Hand'] * pad_len
                 wrist_t, R_hand, pad_t = mt.face_contact(
                     pos['head'], R_head, anchor, normal, pad_local,
                     rest_dir[f'{side}Hand'], palm_normal[side], tangent,
@@ -847,16 +975,48 @@ def apply_motion_targets(root, joints, by_name, rest_dir, palm_normal,
                 w = float(np.clip(strength, 0, 1))
                 w = w * w * (3 - 2 * w)  # smoothstep approach/release
                 cur_wrist = pos[f'{side}Hand']
-                blend_wrist = cur_wrist * (1 - w) + wrist_t * w
+                # approach arc: bulge forward mid-blend so the wrist
+                # path does not cut through chest/abdomen ellipsoids
+                blend_wrist = cur_wrist * (1 - w) + wrist_t * w \
+                    + np.array([0, 0, 6.0 * math.sin(math.pi * w)])
                 cur_R = q_to_R(world_q[f'{side}Hand'])
                 blend_R = q_to_R(qslerp(R_to_q(cur_R), R_to_q(R_hand), w))
                 if solve_side(side, blend_wrist, blend_R) is not None:
                     stats['contact_solved'] += 1
-                    pos2, _ = fk_positions(root, joints, local_q, hips_list[idx])
-                    pad_now = pos2[f'{side}MiddleProximal']
-                    stats['contact_gap_cm'].append(
-                        round(float(np.linalg.norm(pad_now - pad_t)), 2))
-        elif mdef['kind'] == 'push_front':
+                    # Acceptance: palm normal must oppose anchor outward
+                    # normal (jaw palm-up / cheek palm-in). Dot >= 0 is
+                    # a backhand (hand reversed, fingers into face):
+                    # auto-flip 180deg around the finger tangent axis,
+                    # which keeps middle-finger direction and wrist
+                    # position, reversing palm and thumb side.
+                    if w > 0.5:
+                        _pos2, _wq2 = fk_positions(root, joints, local_q,
+                                                   hips_list[idx])
+                        _desired = -(R_head @ (normal / np.linalg.norm(normal)))
+                        _pn = palm_world_normal(_wq2[f'{side}Hand'],
+                                                palm_normal[side])
+                        _dot = float(_pn @ _desired)
+                        if _dot < 0:
+                            _tang = R_head @ (tangent / np.linalg.norm(tangent))
+                            _flip = qaxis(_tang, math.pi)
+                            _hand_w = qmul(_flip, _wq2[f'{side}Hand'])
+                            local_q[f'{side}Hand'] = qmul(
+                                qinv(_wq2[f'{side}LowerArm']), _hand_w)
+                            stats['palm_flips_fixed'] += 1
+                            _pos2, _wq2 = fk_positions(
+                                root, joints, local_q, hips_list[idx])
+                            _pn = palm_world_normal(_wq2[f'{side}Hand'],
+                                                    palm_normal[side])
+                            _dot = float(_pn @ _desired)
+                        stats['palm_dot'].append(round(_dot, 3))
+                        if _dot < 0:
+                            stats['palm_backhand_after'] += 1
+                    # gap measured after collision correction (caller);
+                    # record target + exemption for the contact hand
+                    contact_targets.append((idx, side, pad_t, pad_local))
+                    if w > 0.5:
+                        skip_map.setdefault(idx, set()).add(side)
+        elif mdef['kind'] == 'push_front' and not only_contact:
             stats['push_frames'] += 1
             # chest leads: profile shifted earlier by 0.125 beat
             lead_idx = min(idx + int(round(mdef['chest_lead_beats'] * beat_frames)),
@@ -894,10 +1054,10 @@ def apply_motion_targets(root, joints, by_name, rest_dir, palm_normal,
                         break
     if stats['push_travel_cm']:
         stats['push_z_from_chest_max'] = max(stats['push_travel_cm'])
-    if stats['contact_gap_cm']:
-        g = np.array(stats['contact_gap_cm'])
-        stats['contact_gap_p95_cm'] = round(float(np.percentile(g, 95)), 2)
-    return stats
+    if stats['palm_dot']:
+        stats['palm_dot_min'] = min(stats['palm_dot'])
+        stats['palm_dot_mean'] = round(float(np.mean(stats['palm_dot'])), 3)
+    return stats, skip_map, contact_targets
 
 
 def traj_to_bvh_frames(traj, plan, bpm, root, joints, collision=True, demo_motion=False):
@@ -1024,23 +1184,37 @@ def traj_to_bvh_frames(traj, plan, bpm, root, joints, collision=True, demo_motio
             # legs: source videos are half-body, knee/ankle landmarks are
             # garbage; keep standing legs, groove comes from hips sway/bounce
         }
-        # wrist pose 3 layers: template prior (gesture envelope),
-        # landmark palm inference, temporal continuity. Palm normal
-        # sign flip: hold-last direction; only accept flip after
-        # 4 consecutive consistent frames (real palm turn).
+        # Wrist auto-solve: full palm frame from landmarks, replacing
+        # qfromto direction-only alignment (twist was guessed by the
+        # shortest arc -> palm randomly reversed, fingers into face).
+        # Middle direction = wrist->middle MCP (9); spread =
+        # index MCP (5) -> little MCP (17); palm normal =
+        # cross(spread, middle). Edge-on/degenerate frames hold the
+        # last good wrist quat; a normal sign flip is only accepted
+        # after 4 consecutive consistent frames (real palm turn).
+        wrist_q = {}
         for side, hand in (('left', lh), ('right', rh)):
-            v1, v2 = hand[5] - hand[0], hand[17] - hand[0]
-            sign = int(np.sign(v1[0] * v2[1] - v1[1] * v2[0])) or palm_state[side][0]
             key = f'{side}Hand'
+            z = zl if side == 'left' else zr
+            middle = to3d(hand[9], z + 4) - to3d(hand[0], z)
+            spread = to3d(hand[5], z) - to3d(hand[17], z)  # index - little, Ajian coords
+            res = wrist_frame_quat(rest_dir[key], palm_normal[side],
+                                   middle, spread)
+            if res is None:
+                if palm_state[side][2] is not None:
+                    wrist_q[key] = palm_state[side][2]
+                    finger_stats['palm_flip_holds'] += 1
+                continue
+            q_w, n_w, _qual = res
+            sign = int(np.sign(n_w[2])) or palm_state[side][0]
             if palm_state[side][0] and sign != palm_state[side][0]:
                 palm_state[side][1] += 1
                 if palm_state[side][1] < 4 and palm_state[side][2] is not None:
-                    dirs[key] = palm_state[side][2]
+                    wrist_q[key] = palm_state[side][2]
                     finger_stats['palm_flip_holds'] += 1
-                else:
-                    palm_state[side] = [sign, 0, dirs[key]]
-            else:
-                palm_state[side] = [sign, 0, dirs[key]]
+                    continue
+            palm_state[side] = [sign, 0, q_w]
+            wrist_q[key] = q_w
         # world quaternions top-down, then local = parent^-1 * world
         world_q, local_q = {}, {}
         head_target = head_quats[i]
@@ -1058,7 +1232,9 @@ def traj_to_bvh_frames(traj, plan, bpm, root, joints, collision=True, demo_motio
                 local_q[j.name]=qmul(qinv(pq),wq)
                 for c in j.children: solve(c)
                 return
-            if j.name in dirs and j.name in rest_dir:
+            if j.name in wrist_q:
+                wq = wrist_q[j.name]
+            elif j.name in dirs and j.name in rest_dir:
                 wq = qfromto(rest_dir[j.name], dirs[j.name])
             elif j.parent is not None and j.parent.name in world_q:
                 wq = world_q[j.parent.name]
@@ -1141,13 +1317,14 @@ def traj_to_bvh_frames(traj, plan, bpm, root, joints, collision=True, demo_motio
             out.append(cur)
         return out
     local_list = smooth_seq(raw_local, 0.65)
-    motion_stats = apply_motion_targets(root, joints, by_name, rest_dir,
-                                        palm_normal, local_list, hips_list,
-                                        env, traj, bpm)
+    motion_stats, contact_skip, contact_targets = apply_motion_targets(
+        root, joints, by_name, rest_dir, palm_normal, local_list,
+        hips_list, env, traj, bpm)
     motion_stats['head'] = head_stats
     collision_stats = None
     if collision:
-        before = penetration_stats(root, joints, local_list, hips_list)
+        before = penetration_stats(root, joints, local_list, hips_list,
+                                   skip_map=contact_skip)
         wrist_before = []
         for local_q, hips_pos in zip(local_list, hips_list):
             pos0, _ = fk_positions(root, joints, local_q, hips_pos)
@@ -1161,8 +1338,9 @@ def traj_to_bvh_frames(traj, plan, bpm, root, joints, collision=True, demo_motio
         for rnd in range(5):
             corr = []
             for idx, local_q in enumerate(local_list):
-                c = collision_correct_frame(root, joints, by_name, rest_dir,
-                                            local_q, hips_list[idx])
+                c = collision_correct_frame(
+                    root, joints, by_name, rest_dir, local_q, hips_list[idx],
+                    skip_head_sides=contact_skip.get(idx, ()))
                 corr.append(c)
             if rnd < 4:
                 prev = {}
@@ -1172,7 +1350,8 @@ def traj_to_bvh_frames(traj, plan, bpm, root, joints, collision=True, demo_motio
                         if name in prev and corr[idx][side] > 0.05:
                             local_q[name] = qslerp(prev[name], local_q[name], 0.85)
                     prev = dict(local_q)
-        after = penetration_stats(root, joints, local_list, hips_list)
+        after = penetration_stats(root, joints, local_list, hips_list,
+                                  skip_map=contact_skip)
         disp = []
         for idx, (local_q, hips_pos) in enumerate(zip(local_list, hips_list)):
             pos1, _ = fk_positions(root, joints, local_q, hips_pos)
@@ -1195,6 +1374,27 @@ def traj_to_bvh_frames(traj, plan, bpm, root, joints, collision=True, demo_motio
             correction_cm_max=round(float(flat.max()), 2),
             correction_jump_cm_max=round(float(max(jumps, default=0.0)), 2),
             large_corrections=large)
+    # contact gap AFTER collision correction (pre-collision numbers do
+    # not describe the rendered result, Claude review)
+    _gaps, _hold = [], []
+    for _idx, _side, _pad_t, _pad_local in contact_targets:
+        _pos, _wq = fk_positions(root, joints, local_list[_idx],
+                                 hips_list[_idx])
+        # intended pad point (wrist + hand rotation @ pad_local), not
+        # the MiddleProximal joint whose offset differs from pad_len
+        _pad_now = _pos[f'{_side}Hand'] + qrot(_wq[f'{_side}Hand'],
+                                               _pad_local)
+        _g = float(np.linalg.norm(_pad_now - _pad_t))
+        _gaps.append(round(_g, 2))
+        if env[_idx][1] >= 0.99:
+            _hold.append(round(_g, 2))
+    motion_stats['contact_gap_cm'] = _gaps
+    motion_stats['contact_gap_hold_cm'] = _hold
+    if _hold:
+        motion_stats['contact_gap_hold_p95_cm'] = round(
+            float(np.percentile(_hold, 95)), 2)
+        motion_stats['contact_gap_hold_mean_cm'] = round(
+            float(np.mean(_hold)), 2)
     frames = []
     for local_q, hips_pos in zip(local_list, hips_list):
         frame = {name: q_to_euler_zxy(q) for name, q in local_q.items()}
