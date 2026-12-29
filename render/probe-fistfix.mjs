@@ -11,7 +11,7 @@ const frames = [25,30,35,40];
 const probes = {};
 for (const f of frames) probes[f] = await page.evaluate(t=>window.meshProbe(t), f/30);
 await page.evaluate(t=>window.renderFrame(t), 35/30);
-await page.screenshot({path:`/home/hatch/workspace/ajian-mazat-demo/out/white-${tag}-action.png`});
+await page.screenshot({path:`./out/white-${tag}-action.png`});
 // contact sheet frames
 await page.setViewport({width:720,height:1280});
 await page.goto(url.replace('w=1080&h=1920','w=720&h=1280'), {waitUntil:'networkidle0', timeout:60000});
@@ -22,7 +22,7 @@ for (const f of [15,25,35,45,70,89,105,120]) {
   await page.screenshot({path:`/tmp/fistfix-frames/f${String(f).padStart(3,'0')}.png`});
 }
 await browser.close();
-fs.writeFileSync(`/home/hatch/workspace/ajian-mazat-demo/out/${tag}-meshprobe.json`, JSON.stringify(probes,null,1));
+fs.writeFileSync(`./out/${tag}-meshprobe.json`, JSON.stringify(probes,null,1));
 for (const f of frames) {
   const p = probes[f];
   console.log('frame', f, 'headverts', p.head_vertices);

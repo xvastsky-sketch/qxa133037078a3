@@ -261,6 +261,7 @@ window.renderFrame = (t)=>{
     const s = hipsRestY / bvhHipsY0;
     boneByName['hips'].position.set(-bvhHips.position.x*s, bvhHips.position.y*s, bvhHips.position.z*s);
   }
+  if (window.applyExprTrack) window.applyExprTrack(t);
   stepSoft(t);
   renderer.render(scene,camera);
 };
@@ -286,6 +287,20 @@ window.exprNames = [];
 gltf.scene.traverse(o=>{ if(o.isMesh&&o.morphTargetDictionary)
   window.exprNames.push(...Object.keys(o.morphTargetDictionary)); });
 if (q.get('expr')) window.setExpr(q.get('expr'));
+// Ajian fusion expr sidecar: ?exprtrack=../out/<stem>-expr.json
+// per-frame blink/gaze-look/smile weights from ajian_fusion.expr_track
+window.exprTrack = null;
+if (q.get('exprtrack')) {
+  try { window.exprTrack = await (await fetch(q.get('exprtrack'))).json(); }
+  catch (e) { console.warn('exprtrack load failed', e); }
+}
+window.applyExprTrack = (t)=>{
+  const tr = window.exprTrack; if (!tr || !tr.frames?.length) return null;
+  const i = Math.max(0, Math.min(tr.frames.length - 1,
+                                 Math.round(t * (tr.fps || 30))));
+  const f = tr.frames[i];
+  return window.setExpr(Object.entries(f).map(([k, v]) => k + ':' + v).join(','));
+};
 // Mesh-true phalanx acceptance: CPU-skin head-weighted vertices,
 // signed distance (nearest vertex normal) for finger segment
 // samples of both hands. Ellipsoid proxy overhangs the anime face

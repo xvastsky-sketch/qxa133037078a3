@@ -8,7 +8,7 @@ await page.goto(base+'&expr=smile:0.6,blink:0.15,a:0.15',{waitUntil:'networkidle
 await page.waitForFunction('window.ready===true',{timeout:60000});
 console.log('exprNames',await page.evaluate(()=>window.exprNames));
 await page.evaluate(t=>window.renderFrame(t),0.5);
-await page.screenshot({path:'/home/hatch/workspace/ajian-mazat-demo/out/white-action2.png'});
+await page.screenshot({path:'./out/white-action2.png'});
 // expression proof sheet frames: neutral / blink / happy / aa
 for (const [name,expr] of [['neutral',''],['blink','blink:1'],['happy','happy:1'],['aa','a:1']]){
   await page.evaluate(e=>{ // reset then set

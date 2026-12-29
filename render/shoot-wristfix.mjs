@@ -17,5 +17,5 @@ await page.setViewport({width:1080,height:1920});
 await page.goto(url.replace('w=720&h=1280','w=1080&h=1920'),{waitUntil:'networkidle0',timeout:60000});
 await page.waitForFunction('window.ready===true',{timeout:60000});
 await page.evaluate(t=>window.renderFrame(t),35/30);
-await page.screenshot({path:'/home/hatch/workspace/ajian-mazat-demo/out/white-wristfix-action.png'});
+await page.screenshot({path:'./out/white-wristfix-action.png'});
 await browser.close(); console.log('done');

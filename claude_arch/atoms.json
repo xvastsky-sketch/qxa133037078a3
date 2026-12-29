@@ -1,0 +1,216 @@
+{
+ "jaw_fist": [
+  {
+   "side": "left",
+   "shape": "fist",
+   "patch": "knuckle",
+   "azim": -55,
+   "elev": -30,
+   "finger_dir": [
+    -0.2,
+    0.9,
+    0.2
+   ],
+   "frames": [
+    6,
+    24,
+    40,
+    56
+   ],
+   "gap": 1.0,
+   "arc": 4.0
+  }
+ ],
+ "cheek_palm": [
+  {
+   "side": "left",
+   "shape": "open",
+   "patch": "palm",
+   "azim": -62,
+   "elev": -18,
+   "finger_dir": [
+    -0.25,
+    0.95,
+    -0.2
+   ],
+   "frames": [
+    6,
+    24,
+    40,
+    56
+   ],
+   "gap": 0.5
+  }
+ ],
+ "hold_face": [
+  {
+   "side": "left",
+   "shape": "open",
+   "patch": "palm",
+   "azim": -62,
+   "elev": -22,
+   "finger_dir": [
+    -0.25,
+    0.95,
+    -0.2
+   ],
+   "frames": [
+    30,
+    48,
+    80,
+    98
+   ],
+   "gap": 0.5
+  },
+  {
+   "side": "right",
+   "shape": "open",
+   "patch": "palm",
+   "azim": 62,
+   "elev": -22,
+   "finger_dir": [
+    0.25,
+    0.95,
+    -0.2
+   ],
+   "frames": [
+    30,
+    48,
+    80,
+    98
+   ],
+   "gap": 0.5
+  }
+ ],
+ "_shapes": {
+  "fist": {
+   "curl": {
+    "Index": [
+     75,
+     100,
+     65
+    ],
+    "Middle": [
+     75,
+     100,
+     65
+    ],
+    "Ring": [
+     75,
+     100,
+     65
+    ],
+    "Little": [
+     72,
+     98,
+     64
+    ]
+   },
+   "thumb_to": [
+    "Index",
+    2,
+    1.6
+   ]
+  },
+  "open": {
+   "curl": {
+    "Index": [
+     6,
+     8,
+     5
+    ],
+    "Middle": [
+     6,
+     8,
+     5
+    ],
+    "Ring": [
+     8,
+     10,
+     6
+    ],
+    "Little": [
+     10,
+     12,
+     8
+    ],
+    "Thumb": [
+     8,
+     8,
+     5
+    ]
+   }
+  },
+  "pinch": {
+   "curl": {
+    "Index": [
+     40,
+     45,
+     30
+    ],
+    "Middle": [
+     80,
+     95,
+     60
+    ],
+    "Ring": [
+     85,
+     100,
+     65
+    ],
+    "Little": [
+     85,
+     100,
+     65
+    ]
+   },
+   "thumb_to": [
+    "Index",
+    3,
+    1.2
+   ]
+  }
+ },
+ "push": [
+  {
+   "side": "left",
+   "surface": "chest",
+   "shape": "open",
+   "patch": "palm",
+   "azim": -35,
+   "elev": 10,
+   "gap": 17.3,
+   "finger_dir": [
+    0,
+    1,
+    0.15
+   ],
+   "frames": [
+    62,
+    86,
+    92,
+    118
+   ]
+  },
+  {
+   "side": "right",
+   "surface": "chest",
+   "shape": "open",
+   "patch": "palm",
+   "azim": 35,
+   "elev": 10,
+   "gap": 17.3,
+   "finger_dir": [
+    0,
+    1,
+    0.15
+   ],
+   "frames": [
+    62,
+    86,
+    92,
+    118
+   ]
+  }
+ ]
+}

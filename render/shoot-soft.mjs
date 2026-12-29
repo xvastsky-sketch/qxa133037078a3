@@ -1,6 +1,6 @@
 import puppeteer from 'puppeteer';
 import fs from 'fs';
-const OUT='/home/hatch/workspace/ajian-mazat-demo/out';
+const OUT='./out';
 fs.mkdirSync('/tmp/soft-frames',{recursive:true});
 const browser=await puppeteer.launch({args:['--no-sandbox','--disable-gpu-sandbox','--use-gl=swiftshader','--enable-unsafe-swiftshader']});
 const page=await browser.newPage(); await page.setViewport({width:720,height:1280});

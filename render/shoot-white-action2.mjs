@@ -7,5 +7,5 @@ const url='http://127.0.0.1:8933/render/tripo.html?glb=../anime-body-v3-white.gl
 await page.goto(url,{waitUntil:'networkidle0',timeout:60000});
 await page.waitForFunction('window.ready===true',{timeout:60000});
 await page.evaluate(t=>window.renderFrame(t),0.5);
-await page.screenshot({path:'/home/hatch/workspace/ajian-mazat-demo/out/white-action2.png'});
+await page.screenshot({path:'./out/white-action2.png'});
 await browser.close(); console.log('done');

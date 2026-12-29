@@ -1,0 +1,217 @@
+{
+ "7": {
+  "keys": 7,
+  "grid": [
+   0,
+   8,
+   10,
+   19,
+   21,
+   24,
+   40
+  ],
+  "arm_cm": 21.7,
+  "leftHand": {
+   "sparse_cm": [
+    6.69,
+    25.88
+   ],
+   "linear_cm": [
+    5.76,
+    26.9
+   ]
+  },
+  "rightHand": {
+   "sparse_cm": [
+    7.93,
+    25.52
+   ],
+   "linear_cm": [
+    8.06,
+    24.19
+   ]
+  },
+  "head": {
+   "sparse_cm": [
+    2.97,
+    3.78
+   ],
+   "linear_cm": [
+    1.03,
+    2.94
+   ]
+  },
+  "leftIndexDistal": {
+   "sparse_cm": [
+    8.76,
+    35.38
+   ],
+   "linear_cm": [
+    6.55,
+    33.49
+   ]
+  },
+  "rightIndexDistal": {
+   "sparse_cm": [
+    10.78,
+    39.29
+   ],
+   "linear_cm": [
+    11.34,
+    33.59
+   ]
+  },
+  "wrist_mean_cm": 7.31,
+  "wrist_linear_mean_cm": 6.91
+ },
+ "13": {
+  "keys": 13,
+  "grid": [
+   0,
+   6,
+   8,
+   10,
+   13,
+   15,
+   17,
+   19,
+   21,
+   24,
+   28,
+   31,
+   40
+  ],
+  "arm_cm": 21.7,
+  "leftHand": {
+   "sparse_cm": [
+    5.26,
+    21.29
+   ],
+   "linear_cm": [
+    3.86,
+    27.85
+   ]
+  },
+  "rightHand": {
+   "sparse_cm": [
+    3.93,
+    18.87
+   ],
+   "linear_cm": [
+    3.51,
+    15.52
+   ]
+  },
+  "head": {
+   "sparse_cm": [
+    2.82,
+    3.07
+   ],
+   "linear_cm": [
+    0.47,
+    1.66
+   ]
+  },
+  "leftIndexDistal": {
+   "sparse_cm": [
+    7.09,
+    35.22
+   ],
+   "linear_cm": [
+    6.36,
+    43.73
+   ]
+  },
+  "rightIndexDistal": {
+   "sparse_cm": [
+    4.85,
+    21.31
+   ],
+   "linear_cm": [
+    5.14,
+    19.26
+   ]
+  },
+  "wrist_mean_cm": 4.59,
+  "wrist_linear_mean_cm": 3.68
+ },
+ "21": {
+  "keys": 21,
+  "grid": [
+   0,
+   2,
+   4,
+   6,
+   8,
+   10,
+   12,
+   14,
+   16,
+   18,
+   20,
+   22,
+   24,
+   26,
+   28,
+   30,
+   32,
+   34,
+   36,
+   38,
+   40
+  ],
+  "arm_cm": 21.7,
+  "leftHand": {
+   "sparse_cm": [
+    4.07,
+    18.19
+   ],
+   "linear_cm": [
+    2.55,
+    17.37
+   ]
+  },
+  "rightHand": {
+   "sparse_cm": [
+    3.61,
+    13.14
+   ],
+   "linear_cm": [
+    2.34,
+    10.69
+   ]
+  },
+  "head": {
+   "sparse_cm": [
+    2.79,
+    2.92
+   ],
+   "linear_cm": [
+    0.24,
+    0.72
+   ]
+  },
+  "leftIndexDistal": {
+   "sparse_cm": [
+    4.75,
+    28.13
+   ],
+   "linear_cm": [
+    3.22,
+    20.73
+   ]
+  },
+  "rightIndexDistal": {
+   "sparse_cm": [
+    4.04,
+    18.81
+   ],
+   "linear_cm": [
+    3.52,
+    19.26
+   ]
+  },
+  "wrist_mean_cm": 3.84,
+  "wrist_linear_mean_cm": 2.44
+ }
+}

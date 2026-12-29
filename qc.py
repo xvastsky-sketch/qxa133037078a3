@@ -57,15 +57,31 @@ def contact_sheet(mp4, out_jpg, n=8):
                     '-frames:v', '1', out_jpg], check=False)
     return out_jpg if os.path.exists(out_jpg) else None
 
-def run_qc(frames_dir, plan, bpm, frames, mp4, stem, out_dir):
+def ajian_qc(root, joints, frames, fps=30):
+    """Ajian check pop/fingers/follow with watch-times (ajian_fusion)."""
+    try:
+        import ajian_fusion as af
+        return af.ajian_checks(root, joints, frames, fps=fps)
+    except Exception as e:  # QC must never kill a render
+        return dict(error=f'{type(e).__name__}: {e}', found=[], watch=[])
+
+def run_qc(frames_dir, plan, bpm, frames, mp4, stem, out_dir,
+           root=None, joints=None, fps=30):
     qc = dict(frame_diff=frame_diff_stats(frames_dir),
               beat=beat_deviation(plan, bpm),
               hands=hand_sanity(frames))
+    if root is not None and joints is not None:
+        qc['ajian'] = ajian_qc(root, joints, frames, fps=fps)
     qc['contact_sheet'] = contact_sheet(
         mp4, os.path.join(out_dir, f'{stem}-qc-contact.jpg'))
+    aj = qc.get('ajian', {})
+    aj_bad = (aj.get('pop_max_cm', 0) > 3.0
+              or any(e['kind'] in ('fingers', 'follow')
+                     for e in aj.get('found', [])))
     qc['verdict'] = ('pass' if qc['frame_diff'].get('frames', 0) > 1
                      and not qc['frame_diff'].get('jump_suspect')
-                     and qc['hands']['both_hands_driven'] else 'review')
+                     and qc['hands']['both_hands_driven']
+                     and not aj_bad else 'review')
     json.dump(qc, open(os.path.join(out_dir, f'{stem}-qc.json'), 'w'),
               ensure_ascii=False, indent=1)
     return qc

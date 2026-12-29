@@ -24,6 +24,7 @@ sys.path.insert(0, ATOM_DIR); sys.path.insert(0, HERE)
 import choreograph as ch  # noqa: E402
 import qc as qcmod  # noqa: E402
 import motion_targets as mt  # noqa: E402  (GPT geometry reference, audited: numpy only)
+import ajian_fusion as af  # noqa: E402  (Ajian MIT: events/check/idle-hand)
 
 FPS = 30
 SHOULDER_CM = 38.0  # traj unit = shoulder width -> cm scale
@@ -1156,7 +1157,8 @@ def contact_finger_acceptance(root, joints, local_list, hips_list, env,
         phalanx_head_dist_p5_cm=round(float(np.percentile(dists, 5)), 2),
         phalanx_inside_frac=round(float((dists < 0).mean()), 3))
 
-def traj_to_bvh_frames(traj, plan, bpm, root, joints, collision=True, demo_motion=False):
+def traj_to_bvh_frames(traj, plan, bpm, root, joints, collision=True, demo_motion=False,
+                       ajian_events=True):
     """IK by segment-direction alignment in Ajian coords (+X own right,
     +Y up, +Z forward). Depth is heuristic: hands forward of torso."""
     by_name = {j.name: j for j in joints}
@@ -1443,6 +1445,22 @@ def traj_to_bvh_frames(traj, plan, bpm, root, joints, collision=True, demo_motio
             out.append(cur)
         return out
     local_list = smooth_seq(raw_local, 0.65)
+    # Ajian fusion event layer: look (gaze leads, head lags, tilt
+    # follows) / nod / blink / breath-sway idle + free-hand delayed
+    # response. Applied BEFORE motion targets so contact solving
+    # sees the final head; blink/gaze go to the expr sidecar track.
+    ajian_stats, expr_sidecar = None, None
+    if ajian_events:
+        _side_at = lambda t: contact_side.get(int(t * FPS))
+        _ev = af.auto_events(n / FPS, bpm=bpm, contact_side_at=_side_at)
+        _ch = af.compile_events(n, FPS, _ev)
+        _idle = af.idle_weights_from_wrist_speed(
+            root, joints, local_list, hips_list, fps=FPS,
+            contact_side=contact_side)
+        ajian_stats = af.apply_events(local_list, hips_list, _ch, fps=FPS,
+                                      idle_weight=_idle)
+        ajian_stats['events'] = len(_ev)
+        expr_sidecar = af.expr_track(_ch, fps=FPS)
     motion_stats, contact_skip, contact_targets = apply_motion_targets(
         root, joints, by_name, rest_dir, palm_normal, local_list,
         hips_list, env, traj, bpm)
@@ -1532,6 +1550,8 @@ def traj_to_bvh_frames(traj, plan, bpm, root, joints, collision=True, demo_motio
     finger_stats['conf_mean'] = round(float(conf_arr.mean()), 3)
     finger_stats['conf_low_frac'] = round(float((conf_arr < 0.35).mean()), 3)
     finger_stats['motion'] = motion_stats
+    finger_stats['ajian_events'] = ajian_stats
+    finger_stats['expr_track'] = expr_sidecar
     return frames, env, limit_stats, collision_stats, finger_stats
 
 # ---------- CLI ----------
@@ -1604,6 +1624,8 @@ def main():
                     help='torso collision avoidance for hands (default on)')
     ap.add_argument('--no-collision', dest='collision', action='store_false')
     ap.add_argument('--demo-motion', action='store_true', help='inject cheek-contact + push-front validation segment')
+    ap.add_argument('--no-ajian-events', dest='ajian_events', action='store_false',
+                    help='disable Ajian look/nod/blink/breath/idle-hand layer')
     ap.add_argument('--camera', choices=('static', 'beat'), default='static',
                     help='beat = light beat-driven dolly/sway/orbit/punch-in')
     args = ap.parse_args()
@@ -1669,7 +1691,8 @@ def main():
 
     root, joints = parse_bvh_hierarchy(os.path.join(HERE, 'out', 'hello-21.bvh'))
     frames, env, limit_stats, collision_stats, finger_stats = traj_to_bvh_frames(
-        traj, plan, bpm, root, joints, collision=args.collision, demo_motion=args.demo_motion)
+        traj, plan, bpm, root, joints, collision=args.collision, demo_motion=args.demo_motion,
+        ajian_events=args.ajian_events)
     if collision_stats:
         b, a = collision_stats['before'], collision_stats['after']
         print(f"collision: penetrating frames {b['frames_penetrating']}->{a['frames_penetrating']}"
@@ -1696,6 +1719,9 @@ def main():
     stem = os.path.splitext(os.path.basename(args.out))[0]
     bvh_path = os.path.join(HERE, 'out', f'{stem}.bvh')
     write_bvh(bvh_path, root, joints, frames, 1.0 / FPS)
+    if finger_stats.get('expr_track'):
+        json.dump(finger_stats['expr_track'],
+                  open(os.path.join(HERE, 'out', f'{stem}-expr.json'), 'w'))
     print(f'bvh: {bvh_path} {len(frames)} frames, {len(joints)} joints')
 
     frames_dir = os.path.join(HERE, 'out', f'frames-{stem}')
@@ -1722,7 +1748,12 @@ def main():
     json.dump(seq, open(os.path.join(HERE, 'out', f'{stem}-sequence.json'), 'w'),
               ensure_ascii=False, indent=1)
     qc = qcmod.run_qc(frames_dir, plan, bpm, frames, args.out, stem,
-                      os.path.join(HERE, 'out'))
+                      os.path.join(HERE, 'out'), root=root, joints=joints,
+                      fps=FPS)
+    if qc.get('ajian'):
+        print(f"ajian qc: pop_max={qc['ajian'].get('pop_max_cm')}cm "
+              f"fold_max={qc['ajian'].get('fold_max_deg')}deg "
+              f"watch={qc['ajian'].get('watch')}")
     print(f'qc: verdict={qc["verdict"]} diff_median={qc["frame_diff"].get("diff_median")} '
           f'diff_max={qc["frame_diff"].get("diff_max")} '
           f'beat_dev_max={qc["beat"]["landing_dev_ms_max"]}ms')
@@ -1740,7 +1771,9 @@ def main():
                 limit_clamps={k: [v[0], round(v[1], 1)]
                               for k, v in limit_stats.items()},
                 qc_verdict=qc['verdict'], vrm=args.vrm,
-                collision=collision_stats, fingers=finger_stats,
+                collision=collision_stats,
+                fingers={k: v for k, v in finger_stats.items()
+                         if k != 'expr_track'},
                 total_s=round(time.time() - t_start, 1), out=args.out)
     json.dump(meta, open(os.path.join(HERE, 'out', f'{stem}-meta.json'), 'w'),
               ensure_ascii=False, indent=1)

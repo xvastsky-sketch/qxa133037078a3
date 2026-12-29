@@ -1,0 +1,48 @@
+{
+ "event_stats": {
+  "head_yaw_max_deg": 20.0,
+  "gaze_max": 0.426,
+  "blink_frames": 4,
+  "nod_max_deg": 0.0,
+  "idle_weight_mean": {
+   "left": 0.369,
+   "right": 0.347
+  },
+  "events": 3
+ },
+ "gaze_lead": {
+  "gaze_peak_frame": 12,
+  "head_peak_frame": 34,
+  "gaze_max": 0.426,
+  "head_yaw_max_deg": 20.0,
+  "blink_max": 1.0,
+  "blink_frames": 4
+ },
+ "qc_before": {
+  "pop_max_cm": 13.12,
+  "fold_max_deg": 100.0,
+  "follow_gap_deg": {}
+ },
+ "qc_after": {
+  "pop_max_cm": 13.12,
+  "fold_max_deg": 100.0,
+  "follow_gap_deg": {}
+ },
+ "watch_after": [
+  "0.533s pop leftThumbDistal",
+  "0.767s pop rightHand",
+  "0.967s pop rightLittleDistal",
+  "1.2s pop rightLowerArm",
+  "1.3s pop rightMiddleDistal",
+  "1.533s pop rightLittleDistal",
+  "1.8s pop rightThumbDistal",
+  "2.033s pop rightRingDistal",
+  "2.167s pop rightThumbDistal",
+  "2.333s pop leftHand",
+  "3.367s pop leftLowerArm",
+  "3.433s pop rightLowerArm",
+  "3.833s pop leftLowerArm",
+  "4.033s pop leftLowerArm",
+  "4.433s pop rightLowerArm"
+ ]
+}

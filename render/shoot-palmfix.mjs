@@ -7,7 +7,7 @@ for (const v of process.argv[2].split(',')){
   await page.goto(base,{waitUntil:'networkidle0',timeout:60000});
   await page.waitForFunction('window.ready===true',{timeout:60000});
   await page.evaluate(t=>window.renderFrame(t),0.5);
-  await page.screenshot({path:`/home/hatch/workspace/ajian-mazat-demo/out/white-action2-${v}.png`});
+  await page.screenshot({path:`./out/white-action2-${v}.png`});
   console.log('shot',v);
 }
 await browser.close(); console.log('done');
