@@ -1,0 +1,20 @@
+1
+2 height_cm=144.09
+3 height_cm=170.09 leg_length=1.04
+4 bust_cm=60.628 waist_cm=45.9172 hip_cm=71.3736 thigh_cm=41.5656 calf_cm=27.0296 neck_cm=21.6384
+5 bust_cm=75.785 waist_cm=57.3965 hip_cm=89.217 thigh_cm=51.957 calf_cm=33.787 neck_cm=27.048
+6 bust_cm=72.49
+7 bust_cm=60.6281 hip_cm=85.338
+8 shoulder_width=1.08 neck_cm=25.4016
+9 face_width_mm=6 chin_length_mm=-4 eye_spacing_mm=2
+10 face_width_mm=-5 chin_length_mm=5 nose_forward_mm=2 eye_tilt_deg=4
+11 height_cm=180 leg_length=1.05 waist_cm=44.8 bust_cm=57.1 hip_cm=69.8 thigh_cm=40.6 calf_cm=25.8 neck_cm=20.6 face_width_mm=-5 chin_length_mm=5 nose_forward_mm=2 eye_tilt_deg=4
+12 height_cm=144 waist_cm=59.9 bust_cm=79.6 shoulder_width=1.001 hip_cm=89.3 thigh_cm=52 calf_cm=33.8 neck_cm=27.1 face_width_mm=6 chin_length_mm=-4 eye_spacing_mm=2 face_fat_pct=100
+f11 height_cm=180 leg_length=1.05 waist_cm=44.8 bust_cm=57.1 hip_cm=69.8 thigh_cm=40.6 calf_cm=25.8 neck_cm=20.6 face_width_mm=-5 chin_length_mm=5 nose_forward_mm=2 eye_tilt_deg=4 body_fat_pct=50
+f12 height_cm=144 waist_cm=59.9 bust_cm=79.6 shoulder_width=1.001 hip_cm=89.3 thigh_cm=52 calf_cm=33.8 neck_cm=27.1 face_width_mm=6 chin_length_mm=-4 eye_spacing_mm=2 face_fat_pct=100 body_fat_pct=50
+f50 body_fat_pct=50 face_fat_pct=50
+f100 body_fat_pct=50 face_fat_pct=100
+up eye_corner_mm=5 upper_lid_mm=1.5 eye_tilt_deg=3 iris_left_hue_deg=212 iris_right_hue_deg=38 iris_detail=1
+round face_width_mm=6 chin_length_mm=-4 eye_spacing_mm=2 eye_size_pct=13 eye_open_pct=7 eye_width_pct=-6 iris_size_pct=8 iris_detail=2
+slit eye_width_pct=12 eye_open_pct=-28 lower_lid_mm=2
+plain eye_open_pct=-15 iris_detail=2 iris_highlight=0

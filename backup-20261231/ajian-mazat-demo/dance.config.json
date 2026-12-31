@@ -1,0 +1,10 @@
+{
+ "white": true,
+ "cam": "half",
+ "camera": "static",
+ "width": 720,
+ "height": 1280,
+ "jobs": 3,
+ "seed": 20261228,
+ "vrm": "anime-body-v4-human-sculpt-white.glb"
+}

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>anime-body - Anime-style body model maker</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header>
+  <h1>anime-body　<span data-ja="アニメ調の人体モデルを作る">Anime-style body model maker</span></h1>
+  <span data-choice="view"></span>
+  <span class="gap"></span>
+  <span data-choice="language"></span>
+  <button type="button" class="plain" id="copy" data-ja="この状態のリンクをコピー">Copy link to this</button>
+  <button type="button" class="strong" id="open-save" aria-expanded="false" data-ja="書き出す">Export</button>
+</header>
+
+<div id="one">
+  <nav aria-label="10 samples" data-ja-label="見本の10人"><div class="head"><p data-ja="見本">Samples</p><button type="button" class="plain back-to reset-all"><span data-ja="10人とも戻す">Reset all 10</span></button></div><div id="people"></div></nav>
+  <main>
+    <div class="bar"><strong id="title"></strong><span class="quiet" id="changed" role="status"></span><button type="button" class="plain undo" data-ja="取り消す" hidden>Undo</button><span class="gap"></span><span class="pick"><span class="quiet" data-ja="見る向き">Views</span><span data-choice="both"></span></span><span class="pick"><span class="quiet" data-ja="標準と比べる">Compare with standard</span><span data-choice="compare"></span></span></div>
+    <div id="stage">
+      <canvas id="picture" role="img" tabindex="0" aria-label="Model. Arrow keys also turn it" data-ja-label="モデル。矢印キーでも回せます"></canvas>
+      <div id="sizes"></div>
+      <div id="line" hidden><span></span></div>
+      <span class="eye" id="eye-right" data-ja="右の目" hidden>Right eye</span><span class="eye" id="eye-left" data-ja="左の目" hidden>Left eye</span>
+      <p class="caption" id="caption-left"></p><p class="caption" id="caption-right"></p>
+      <div id="zoom" role="group" aria-label="Camera" data-ja-label="カメラ"><button type="button" id="nearer" aria-label="Closer" data-ja-label="寄る"></button><button type="button" id="farther" aria-label="Farther" data-ja-label="引く"></button></div>
+      <p id="message" role="status">Loading…</p>
+    </div>
+    <div class="bar" id="ways">
+      <div class="way"><span data-ja="向き（ドラッグでも回る）">Angle (or drag)</span><span data-choice="angle"></span></div>
+      <div class="way"><span data-ja="見る範囲">Framing</span><span data-choice="range"></span></div>
+      <label class="way"><span data-ja="姿勢">Pose</span><select id="pose"></select></label>
+      <div class="way"><span data-ja="見せ方">Display</span><span data-choice="look"></span></div>
+      <div class="way"><span data-ja="着るもの">Wearing</span><span data-choice="wear"></span></div>
+      <div class="way"><span data-ja="三角形の数">Triangles</span><span data-choice="triangles"></span></div>
+    </div>
+  </main>
+
+  <aside id="items" aria-label="Items" data-ja-label="項目">
+    <div id="tabs" role="group" aria-label="What to change" data-ja-label="変える所"></div>
+    <div id="body" class="rows"></div>
+    <div id="face" class="rows"></div>
+    <div id="eyes" class="rows"></div>
+    <div id="expression" class="rows"></div>
+    <footer><div aria-live="polite"><span id="note"></span><span id="why"></span></div><div class="resets"><button type="button" class="plain back-to" id="reset-tab"><span></span></button><button type="button" class="plain back-to" id="reset-person"><span></span></button></div></footer>
+  </aside>
+
+  <aside id="save" aria-label="Export" data-ja-label="書き出す" hidden>
+    <div class="head"><h2 data-ja="この人を書き出す">Export this person</h2><button type="button" class="plain" id="close-save" data-ja="閉じる">Close</button></div>
+    <div class="field"><b data-ja="形式">Format</b><span data-choice="format"></span><small id="format-note"></small></div>
+    <div class="field"><b data-ja="三角形の数">Triangles</b><span data-choice="triangles"></span><small data-ja="画面で見ている数と同じものが出ます。">Same as on screen.</small></div>
+    <div class="field"><b data-ja="インナー">Underwear</b><span data-choice="inner"></span><small data-ja="画面の衣装は、ファイルに入りません。服を着せるときは「なし」にします。">The clothes on the screen are not in the file. Turn off if you will add clothes.</small></div>
+    <div class="field" id="vrm"><b data-ja="VRM に入れる名前（両方必要）">Names for the VRM (both needed)</b>
+      <div class="pair"><label><span data-ja="モデルの名前">Model name</span><input type="text" id="vrm-name"></label><label><span data-ja="作者（あなたの名前）">Author (your name)</span><input type="text" id="vrm-author"></label></div>
+    </div>
+    <span class="gap"></span>
+    <section id="terms" aria-labelledby="terms-title">
+      <div class="top"><h3 id="terms-title" data-ja="このモデルの利用条件">Terms for this model</h3><a id="terms-link" target="_blank" rel="noopener" data-ja="全文を読む">Read in full</a></div>
+      <dl><dt data-ja="できる">OK</dt><dd data-ja="ゲームや動画に使う（商用も）、改変する">Use in games and videos (commercial too), modify</dd><dt data-ja="不可">Not OK</dt><dd data-ja="モデルだけを配る・売る">Sharing or selling the model itself</dd><dt data-ja="必要">Required</dt><dd data-ja="作品に次の表記を書く">Put this credit in your work</dd></dl>
+      <div class="credit"><span id="credit"></span><button type="button" class="plain" id="copy-credit" aria-live="polite" data-ja="コピー">Copy</button></div>
+    </section>
+    <div class="last"><p id="save-note" role="status"></p><button type="button" class="strong" id="do-save"></button></div>
+  </aside>
+</div>
+
+<div id="all" hidden>
+  <div class="bar"><strong data-ja="見本の10人">10 samples</strong><span class="quiet" id="about-all" role="status"></span><button type="button" class="plain undo" data-ja="取り消す" hidden>Undo</button><span class="gap"></span><button type="button" class="plain back-to reset-all"><span data-ja="10人とも戻す">Reset all 10</span></button><span data-choice="angle"></span><span data-choice="range"></span><span data-choice="look"></span></div>
+  <div id="cards"></div>
+</div>
+</body>
+</html>

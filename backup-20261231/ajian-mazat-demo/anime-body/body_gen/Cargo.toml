@@ -1,0 +1,19 @@
+[package]
+name = "body_gen"
+version = "0.2.0"
+edition = "2021"
+rust-version = "1.80"
+description = "Library that builds a human body model from numbers"
+license = "Apache-2.0"
+publish = false
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[dependencies]
+png = "0.18"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1

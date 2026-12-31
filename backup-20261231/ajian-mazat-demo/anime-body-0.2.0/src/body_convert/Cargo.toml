@@ -1,0 +1,21 @@
+[package]
+name = "body_convert"
+version = "0.2.0"
+edition = "2021"
+rust-version = "1.80"
+description = "Library that turns body_gen models into the contents of GLB and VRM 1.0 files"
+license = "Apache-2.0"
+publish = false
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[dependencies]
+body_gen = { path = "../body_gen" }
+png = "0.18"
+serde_json = "1"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
