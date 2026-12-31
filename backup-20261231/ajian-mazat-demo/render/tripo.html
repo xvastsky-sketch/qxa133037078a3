@@ -1,0 +1,378 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+</head><body style="margin:0;background:#eef0f3">
+<canvas id="c"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { BVHLoader } from 'three/addons/loaders/BVHLoader.js';
+
+const q = new URLSearchParams(location.search);
+const W = parseInt(q.get('w')||'720'), H = parseInt(q.get('h')||'1280');
+const renderer = new THREE.WebGLRenderer({canvas:document.getElementById('c'),antialias:true,preserveDrawingBuffer:true});
+renderer.setSize(W,H);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(parseInt(q.get('bg')||'eef0f3',16));
+const camera = new THREE.PerspectiveCamera(32,W/H,0.1,100);
+const half = (q.get('cam')||'full')!=='full';
+if (q.get('cam')==='close') { camera.position.set(0,1.32,1.78); camera.lookAt(0,1.17,0); }
+else if (half) { camera.position.set(0,1.24,2.3); camera.lookAt(0,1.14,0); }
+else { camera.position.set(0,1.25,3.6); camera.lookAt(0,0.85,0); }
+const ang = parseFloat(q.get('angle')||'0')*Math.PI/180;
+if (ang) { const p=camera.position; const r=Math.hypot(p.x,p.z);
+  camera.position.set(Math.sin(ang)*r, p.y, Math.cos(ang)*r);
+  camera.lookAt(0, half?1.14:0.85, 0); }
+scene.add(new THREE.HemisphereLight(0xffffff,0x444455,1.6));
+const dir = new THREE.DirectionalLight(0xffffff,2.2); dir.position.set(2,3,3); scene.add(dir);
+
+const bvh = await new BVHLoader().loadAsync(q.get('bvh')||'../out/dance-30beat-white.bvh');
+const clip = bvh.clip, skeleton = bvh.skeleton;
+const holder = new THREE.Group(); holder.add(skeleton.bones[0]); scene.add(holder);
+const mixer = new THREE.AnimationMixer(holder);
+mixer.clipAction(clip).play();
+window.duration = clip.duration;
+
+const gltf = await new GLTFLoader().loadAsync(q.get('glb')||'../white-model-rigged.glb');
+scene.add(gltf.scene);
+let skinned=null;
+gltf.scene.traverse(o=>{ if (o.isSkinnedMesh) skinned=o; });
+const bones = skinned.skeleton.bones;
+const boneByName={}; bones.forEach(b=>boneByName[b.name]=b);
+holder.updateMatrixWorld(true); gltf.scene.updateMatrixWorld(true);
+const bvhByName={}; skeleton.bones.forEach(b=>bvhByName[b.name]=b);
+
+const pairs=[];
+for (const name of Object.keys(boneByName)) {
+  const vb = boneByName[name], bb = bvhByName[name];
+  if (!bb) continue;
+  let align = new THREE.Quaternion();
+  const bChild = bb.children.find(c=>c.name && c.name!=='ENDSITE');
+  if (bChild && boneByName[bChild.name]) {
+    const dB = bChild.getWorldPosition(new THREE.Vector3()).sub(bb.getWorldPosition(new THREE.Vector3())).normalize(); dB.x*=-1;
+    const dV = boneByName[bChild.name].getWorldPosition(new THREE.Vector3()).sub(vb.getWorldPosition(new THREE.Vector3())).normalize();
+    if (dB.lengthSq()>0.5 && dV.lengthSq()>0.5) align.setFromUnitVectors(dV,dB);
+  }
+  pairs.push({name, vb, bb, align, hasChild: !!(bChild && boneByName[bChild.name]),
+    bvhRestWorld: bb.getWorldQuaternion(new THREE.Quaternion()),
+    vrmRestWorld: vb.getWorldQuaternion(new THREE.Quaternion())});
+}
+// Claude review render fixes:
+// 1) leaf bones (finger distals) have no child: identity align bends the
+//    fingertip when rest poses differ. Inherit the parent's align.
+// 2) wrist align from a full frame (middle-finger direction + index-to-
+//    little spread) instead of first-child direction only, which left
+//    wrist twist unconstrained.
+const pairByName={}; pairs.forEach(p=>pairByName[p.name]=p);
+for (const p of pairs) {
+  if (!p.hasChild) {
+    let anc=p.vb.parent;
+    while (anc && !pairByName[anc.name]) anc=anc.parent;
+    if (anc) p.align = pairByName[anc.name].align.clone();
+  }
+}
+function frameQuat(midDir, spread) {
+  const e1=midDir.clone().normalize();
+  const e2=spread.clone().addScaledVector(e1,-spread.dot(e1)).normalize();
+  const e3=new THREE.Vector3().crossVectors(e1,e2);
+  const m=new THREE.Matrix4().makeBasis(e1,e2,e3);
+  return new THREE.Quaternion().setFromRotationMatrix(m);
+}
+for (const side of ['left','right']) {
+  const wp=pairByName[side+'Hand'];
+  if (!wp) continue;
+  const wpB=wp.bb.getWorldPosition(new THREE.Vector3());
+  const midB=bvhByName[side+'MiddleProximal'].getWorldPosition(new THREE.Vector3()).sub(wpB); midB.x*=-1;
+  const sprB=bvhByName[side+'IndexProximal'].getWorldPosition(new THREE.Vector3())
+    .sub(bvhByName[side+'LittleProximal'].getWorldPosition(new THREE.Vector3())); sprB.x*=-1;
+  const wpV=wp.vb.getWorldPosition(new THREE.Vector3());
+  const midV=boneByName[side+'MiddleProximal'].getWorldPosition(new THREE.Vector3()).sub(wpV);
+  const sprV=boneByName[side+'IndexProximal'].getWorldPosition(new THREE.Vector3())
+    .sub(boneByName[side+'LittleProximal'].getWorldPosition(new THREE.Vector3()));
+  wp.align = frameQuat(midB,sprB).multiply(frameQuat(midV,sprV).invert());
+}
+const depth=n=>{let d=0;while(n.parent){d++;n=n.parent;}return d;};
+pairs.sort((a,b)=>depth(a.vb)-depth(b.vb));
+window.mappedBones = pairs.map(p=>p.name);
+const hipsRestY = boneByName['hips'].position.y;
+mixer.setTime(0); holder.updateMatrixWorld(true);
+const bvhHipsY0 = bvhByName['hips'].position.y || 88;
+
+// ---- Breast soft-body (spring-mass-damper) ----
+// Per-side damped spring driven by chest acceleration (inertia) and
+// gravity direction change in chest-local space. Vertex mask is a
+// smooth ellipsoid falloff around each breast in bind pose
+// (centers measured on anime-body v4-human-sculpt: apex x=+-0.061, y=1.277, z=0.163; mask center y=1.27, z=0.11).
+// Displacement is added pre-skinning in bind space, so torso
+// rotation carries it; magnitude clamped. On by default for
+// sequential frames; a single-frame jump resets to zero so stills
+// are unchanged. Disable with ?soft=0; tune ?softamp= ?softfreq=
+// ?softdamp= (damping ratio) ?softmax= (clamp, meters).
+let softEnabled = q.get('soft')!=='0';
+const softAmp = parseFloat(q.get('softamp')||'1.25'); // regular-bra support ~-33% vs bare (evolved-bra)
+const softFreq = parseFloat(q.get('softfreq')||'2.4');
+const softZeta = parseFloat(q.get('softdamp')||'0.22');
+const softMax = parseFloat(q.get('softmax')||'0.02');
+// Roushi/evolved-bra tuning: zeta 0.22 (measured 0.20-0.27), freq 2.4Hz
+// (bare natural ~5Hz, lowered for dance readability at 30fps),
+// triaxial drive gains lateral/vertical/forward, soft (progressive) clamp.
+const softAxis=(q.get('softaxis')||'0.82,1,0.65').split(',').map(Number);
+const softHard=q.get('softhard')==='1';
+const softUniforms = { uSoftL:{value:new THREE.Vector3()},
+                       uSoftR:{value:new THREE.Vector3()} };
+const softStats = { maskL:0, maskR:0, maskMax:0 };
+{
+  const sstep=(a,b,x)=>{ const t=Math.min(1,Math.max(0,(x-a)/(b-a)));
+    return t*t*(3-2*t); };
+  gltf.scene.traverse(o=>{
+    if (!o.isSkinnedMesh) return;
+    const pos=o.geometry.attributes.position;
+    const mask=new Float32Array(pos.count*2);
+    for (let i=0;i<pos.count;i++){
+      const x=pos.getX(i), y=pos.getY(i), z=pos.getZ(i);
+      for (let s=0;s<2;s++){
+        const cx=s===0?0.061:-0.061;
+        const dx=(x-cx)/0.058, dy=(y-1.27)/0.082, dz=(z-0.11)/0.09;
+        const d2=dx*dx+dy*dy+dz*dz;
+        let w=Math.min(1,Math.max(0,1-d2));
+        w=w*w*(3-2*w);
+        w*=sstep(0.02,0.09,z);            // front surface only
+        w*=0.55+0.45*sstep(1.33,1.19,y);  // lower pole more mobile
+        mask[i*2+s]=w;
+      }
+    }
+    // normalize each side so the apex moves by the full spring offset
+    for (let s=0;s<2;s++){
+      let mx=0;
+      for (let i=0;i<pos.count;i++) mx=Math.max(mx,mask[i*2+s]);
+      if (mx>0) for (let i=0;i<pos.count;i++){
+        mask[i*2+s]/=mx;
+        if (mask[i*2+s]>0.05) { if (s===0) softStats.maskL++; else softStats.maskR++; }
+        if (mask[i*2+s]>softStats.maskMax) softStats.maskMax=mask[i*2+s];
+      }
+    }
+    o.geometry.setAttribute('aSoft', new THREE.BufferAttribute(mask,2));
+    const mats=Array.isArray(o.material)?o.material:[o.material];
+    const cloned=mats.map(m=>{
+      const c=m.clone();
+      c.onBeforeCompile=(shader)=>{
+        shader.uniforms.uSoftL=softUniforms.uSoftL;
+        shader.uniforms.uSoftR=softUniforms.uSoftR;
+        shader.vertexShader='attribute vec2 aSoft;\nuniform vec3 uSoftL;\nuniform vec3 uSoftR;\n'
+          +shader.vertexShader.replace('#include <begin_vertex>',
+            '#include <begin_vertex>\n transformed += uSoftL*aSoft.x + uSoftR*aSoft.y;');
+      };
+      c.customProgramCacheKey=()=>'breast-soft-v1';
+      return c;
+    });
+    o.material=Array.isArray(o.material)?cloned:cloned[0];
+  });
+}
+const softBone = boneByName['upperChest']||boneByName['chest'];
+gltf.scene.updateMatrixWorld(true);
+const softRestQuat = softBone.getWorldQuaternion(new THREE.Quaternion());
+const softRestGrav = new THREE.Vector3(0,-9.81,0)
+  .applyQuaternion(softRestQuat.clone().invert());
+const softSides=[0,1].map(s=>({ x:new THREE.Vector3(), v:new THREE.Vector3(),
+  freq:softFreq*(s===0?0.98:1.05) }));
+let softLastT=null, softPrevP=null, softPrevVel=new THREE.Vector3(),
+    softAccF=new THREE.Vector3(), softDrive=new THREE.Vector3();
+function softReset(t,p){
+  softSides.forEach(s=>{ s.x.set(0,0,0); s.v.set(0,0,0); });
+  softUniforms.uSoftL.value.set(0,0,0);
+  softUniforms.uSoftR.value.set(0,0,0);
+  softLastT=t; softPrevP=p.clone(); softPrevVel.set(0,0,0);
+  softAccF.set(0,0,0); softDrive.set(0,0,0);
+}
+function stepSoft(t){
+  if (!softEnabled) return;
+  softBone.updateWorldMatrix(true,false);
+  const p=softBone.getWorldPosition(new THREE.Vector3());
+  if (softLastT===null || t<softLastT || t-softLastT>0.25) {
+    softReset(t,p); return;
+  }
+  const dt=t-softLastT;
+  if (dt<=0) return;
+  const vel=p.clone().sub(softPrevP).divideScalar(dt);
+  const acc=vel.clone().sub(softPrevVel).divideScalar(dt);
+  if (acc.length()>40) acc.setLength(40);
+  softAccF.lerp(acc, 1-Math.exp(-dt/0.06));
+  const qInv=softBone.getWorldQuaternion(new THREE.Quaternion()).invert();
+  const accLocal=softAccF.clone().applyQuaternion(qInv);
+  const gravLocal=new THREE.Vector3(0,-9.81,0).applyQuaternion(qInv);
+  softDrive.copy(accLocal).multiplyScalar(-0.90*softAmp)
+    .addScaledVector(gravLocal.sub(softRestGrav), 0.65*softAmp);
+  softDrive.x*=softAxis[0]; softDrive.y*=softAxis[1]; softDrive.z*=softAxis[2];
+  if (softDrive.length()>12) softDrive.setLength(12);
+  const n=Math.max(1,Math.ceil(dt/(1/240))), h=dt/n;
+  for (const s of softSides){
+    const k=Math.pow(2*Math.PI*s.freq,2), c=2*softZeta*Math.sqrt(k);
+    for (let i=0;i<n;i++){
+      const stiff=softHard?1:1+Math.pow(s.x.length()/softMax,2);
+      const a=s.x.clone().multiplyScalar(-k*stiff)
+        .addScaledVector(s.v,-c).add(softDrive);
+      s.v.addScaledVector(a,h);
+      s.x.addScaledVector(s.v,h);
+      if (softHard && s.x.length()>softMax){
+        s.x.setLength(softMax);
+        const radial=s.x.clone().normalize();
+        const vr=s.v.dot(radial);
+        if (vr>0) s.v.addScaledVector(radial,-vr);
+      }
+    }
+  }
+  softUniforms.uSoftL.value.copy(softSides[0].x).applyQuaternion(softRestQuat);
+  softUniforms.uSoftR.value.copy(softSides[1].x).applyQuaternion(softRestQuat);
+  softPrevP.copy(p); softPrevVel.copy(vel); softLastT=t;
+}
+window.softToggle=(on)=>{ softEnabled=!!on;
+  if (!softEnabled){ softUniforms.uSoftL.value.set(0,0,0);
+    softUniforms.uSoftR.value.set(0,0,0); } return softEnabled; };
+window.softProbe=()=>({
+  enabled:softEnabled, amp:softAmp, freq:softFreq, zeta:softZeta, axis:softAxis, hard:softHard,
+  max_m:softMax, mask_vertices_L:softStats.maskL,
+  mask_vertices_R:softStats.maskR, mask_max:+softStats.maskMax.toFixed(3),
+  disp_cm_L:softSides[0].x.toArray().map(v=>+(v*100).toFixed(2)),
+  disp_cm_R:softSides[1].x.toArray().map(v=>+(v*100).toFixed(2)),
+  disp_mag_cm_L:+(softSides[0].x.length()*100).toFixed(2),
+  disp_mag_cm_R:+(softSides[1].x.length()*100).toFixed(2),
+  drive:softDrive.toArray().map(v=>+v.toFixed(2)),
+});
+
+const tmpQ=new THREE.Quaternion(), tmpQ2=new THREE.Quaternion();
+const camBase = camera.position.clone();
+const camLook = new THREE.Vector3(0, half?1.14:0.85, 0);
+window.renderFrame = (t)=>{
+  if (q.get('cammove')==='beat') {
+    const bpm = parseFloat(q.get('bpm')||'120');
+    const beat = t*bpm/60, p = beat%1;
+    const punch = 0.07*Math.exp(-p*3.5) + 0.05*Math.exp(-(beat%4)*2.0);
+    const sway = 0.05*Math.sin(2*Math.PI*beat/8);
+    const orbit = 0.05*Math.sin(2*Math.PI*beat/16+1.0);
+    const z = camBase.z - punch;
+    camera.position.set(camBase.x+sway+Math.sin(orbit)*z,
+                        camBase.y+0.012*Math.sin(2*Math.PI*beat/2),
+                        Math.cos(orbit)*z);
+    camera.lookAt(camLook);
+  }
+  if (q.get('pose')!=='rest') {
+    mixer.setTime(t);
+    holder.updateMatrixWorld(true);
+    for (const p of pairs) {
+      const bvhWorld = p.bb.getWorldQuaternion(tmpQ);
+      const delta = tmpQ2.copy(bvhWorld).multiply(p.bvhRestWorld.clone().invert()); delta.y*=-1; delta.z*=-1;
+      const targetWorld = delta.multiply(p.align).multiply(p.vrmRestWorld);
+      const parentWorld = p.vb.parent.getWorldQuaternion(new THREE.Quaternion());
+      p.vb.quaternion.copy(parentWorld.invert().multiply(targetWorld));
+      p.vb.updateMatrixWorld(true);
+    }
+    const bvhHips = bvhByName['hips'];
+    const s = hipsRestY / bvhHipsY0;
+    boneByName['hips'].position.set(-bvhHips.position.x*s, bvhHips.position.y*s, bvhHips.position.z*s);
+  }
+  if (window.applyExprTrack) window.applyExprTrack(t);
+  stepSoft(t);
+  renderer.render(scene,camera);
+};
+// expression channel: ?expr=blink:0.8,smile:0.7,a:0.5 (morph target names
+// on face mesh: blinkLeft/Right, joy, smile, a/i/u/e/o, lookLeft...)
+window.setExpr = (spec)=>{
+  const applied={};
+  gltf.scene.traverse(o=>{
+    if (!o.isMesh || !o.morphTargetDictionary) return;
+    for (const part of String(spec).split(',')) {
+      const [name,val]=part.split(':'); const v=parseFloat(val??'1');
+      const names = name==='blink' ? ['blinkLeft','blinkRight']
+                  : name==='happy' ? ['joy','joyLeft','joyRight','smile'] : [name];
+      for (const n of names) {
+        const idx=o.morphTargetDictionary[n];
+        if (idx!==undefined) { o.morphTargetInfluences[idx]=v; applied[n]=v; }
+      }
+    }
+  });
+  return applied;
+};
+window.exprNames = [];
+gltf.scene.traverse(o=>{ if(o.isMesh&&o.morphTargetDictionary)
+  window.exprNames.push(...Object.keys(o.morphTargetDictionary)); });
+if (q.get('expr')) window.setExpr(q.get('expr'));
+// Ajian fusion expr sidecar: ?exprtrack=../out/<stem>-expr.json
+// per-frame blink/gaze-look/smile weights from ajian_fusion.expr_track
+window.exprTrack = null;
+if (q.get('exprtrack')) {
+  try { window.exprTrack = await (await fetch(q.get('exprtrack'))).json(); }
+  catch (e) { console.warn('exprtrack load failed', e); }
+}
+window.applyExprTrack = (t)=>{
+  const tr = window.exprTrack; if (!tr || !tr.frames?.length) return null;
+  const i = Math.max(0, Math.min(tr.frames.length - 1,
+                                 Math.round(t * (tr.fps || 30))));
+  const f = tr.frames[i];
+  return window.setExpr(Object.entries(f).map(([k, v]) => k + ':' + v).join(','));
+};
+// Mesh-true phalanx acceptance: CPU-skin head-weighted vertices,
+// signed distance (nearest vertex normal) for finger segment
+// samples of both hands. Ellipsoid proxy overhangs the anime face
+// by cm and flags a beside-cheek fist as buried; this measures
+// the actual mesh. Distances in cm.
+window.meshProbe = (t)=>{
+  window.renderFrame(t);
+  gltf.scene.updateMatrixWorld(true);
+  const headPts=[], headN=[];
+  gltf.scene.traverse(o=>{
+    if (!o.isSkinnedMesh) return;
+    const g=o.geometry, pos=g.attributes.position, nor=g.attributes.normal;
+    const si=g.attributes.skinIndex, sw=g.attributes.skinWeight;
+    const bones=o.skeleton.bones, inv=o.skeleton.boneInverses;
+    const bm=bones.map((b,i)=>new THREE.Matrix4().multiplyMatrices(b.matrixWorld,inv[i]));
+    const headIdx=bones.findIndex(b=>b.name==='head');
+    if (headIdx<0) return;
+    const v=new THREE.Vector3(), n=new THREE.Vector3(), acc=new THREE.Vector3(), accN=new THREE.Vector3();
+    for (let i=0;i<pos.count;i++){
+      let hw=0;
+      for (let k=0;k<4;k++) if (si.getComponent(i,k)===headIdx) hw+=sw.getComponent(i,k);
+      if (hw<0.3) continue;
+      acc.set(0,0,0); accN.set(0,0,0);
+      v.fromBufferAttribute(pos,i); n.fromBufferAttribute(nor,i);
+      for (let k=0;k<4;k++){
+        const w=sw.getComponent(i,k); if (!w) continue;
+        const bi=si.getComponent(i,k);
+        acc.addScaledVector(v.clone().applyMatrix4(bm[bi]),w);
+        accN.addScaledVector(n.clone().transformDirection(bm[bi]),w);
+      }
+      acc.applyMatrix4(o.matrixWorld);
+      headPts.push(acc.x,acc.y,acc.z);
+      accN.normalize(); headN.push(accN.x,accN.y,accN.z);
+    }
+  });
+  const out={head_vertices:headPts.length/3,sides:{}};
+  for (const side of ['left','right']){
+    out.sides[side]={};
+    for (const fname of ['Thumb','Index','Middle','Ring','Little']){
+      const segs=fname==='Thumb'?['Metacarpal','Proximal','Distal']:['Proximal','Intermediate','Distal'];
+      const chain=segs.map(s=>boneByName[side+fname+s].getWorldPosition(new THREE.Vector3()));
+      const d=chain[2].clone().sub(chain[1]).normalize();
+      chain.push(chain[2].clone().addScaledVector(d,0.023));
+      let minD=1e9, seen=0, total=0;
+      const dists=[];
+      for (let s=0;s<3;s++) for (const tt of [0.125,0.375,0.625,0.875]){
+        const p=chain[s].clone().lerp(chain[s+1],tt);
+        let best=1e18, bj=0;
+        for (let j=0;j<headPts.length;j+=3){
+          const dx=p.x-headPts[j], dy=p.y-headPts[j+1], dz=p.z-headPts[j+2];
+          const dd=dx*dx+dy*dy+dz*dz;
+          if (dd<best){best=dd;bj=j;}
+        }
+        const dist=Math.sqrt(best)*100;
+        const sign=(p.x-headPts[bj])*headN[bj]+(p.y-headPts[bj+1])*headN[bj+1]+(p.z-headPts[bj+2])*headN[bj+2];
+        const signed=(sign>=0?dist:-dist);
+        dists.push(signed); if (signed<minD)minD=signed;
+        total++; if (signed>-0.2)seen++;
+      }
+      out.sides[side][fname]={min_signed_cm:+minD.toFixed(2),
+        visible_ratio:+(seen/total).toFixed(3),
+        dists_cm:dists.map(x=>+x.toFixed(2))};
+    }
+  }
+  return out;
+};
+window.ready = true;
+</script></body></html>
