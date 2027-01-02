@@ -1,0 +1,8 @@
+{
+  "description": "手指舞白模动作库，展示提取入库的姿势事件与参数，可播放补间动画验证动作准确性。",
+  "entry": "index.html",
+  "name": "手指舞动作库",
+  "platformVersion": 15,
+  "runtime": "static",
+  "slug": "shou-zhi-wu-dong-zuo-ku"
+}

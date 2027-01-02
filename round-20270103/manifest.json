@@ -1,0 +1,62 @@
+[
+ {
+  "path": "round-20270103/README.md",
+  "bytes": 1234,
+  "sha256": "7eebeaca666dec25cd93a9a25247f6d801bb85bf83a74c12b3cd5e6a10b9910a"
+ },
+ {
+  "path": "round-20270103/reports/2027-01-02-alt-compose.md",
+  "bytes": 8971,
+  "sha256": "c5d1c83b8ff1b6f3d0d208525ff459fc093176c32016f1c5a74222095affa09d"
+ },
+ {
+  "path": "round-20270103/reports/2027-01-02-alt-halfbeat.md",
+  "bytes": 5700,
+  "sha256": "0c558cb93724468e18eaef6c945bb14fe7642598f328d8e1991da2d3511d4a7b"
+ },
+ {
+  "path": "round-20270103/reports/2027-01-02-chin-head.md",
+  "bytes": 11910,
+  "sha256": "69bce1aa78a60060d6acf7741fc4b4df6bf17ea35388c4101adf135816f235e9"
+ },
+ {
+  "path": "round-20270103/reports/2027-01-02-dense128-census.md",
+  "bytes": 3702,
+  "sha256": "4d37d7a4b77b256ba48ff69b5aebb35f8f36dd1c833da9cc4cf3f8a2cba5db37"
+ },
+ {
+  "path": "round-20270103/reports/2027-01-02-dense256-census.md",
+  "bytes": 1625,
+  "sha256": "20a19d1aa90d27ff328aeb8c3ca53959b5a7dfc2e3548a89232531a359fdc0fa"
+ },
+ {
+  "path": "round-20270103/reports/2027-01-02-dense256-target.md",
+  "bytes": 1889,
+  "sha256": "af006a867e7504de88a5a0a82af24e71f3ebb48a7375f80ae4371f9b163bdd46"
+ },
+ {
+  "path": "round-20270103/reports/replicate-queue-20270101.md",
+  "bytes": 15339,
+  "sha256": "ad30e7ba5afa190b42d69f2fc7181ab3fbeae84504e1cb3407ea9aae12d827e0"
+ },
+ {
+  "path": "round-20270103/space/assets/page.js",
+  "bytes": 156588,
+  "sha256": "de20d6f5e79340821dff3a7cf3e16d0bb9b37fd45b1a1eb3042d598242691123"
+ },
+ {
+  "path": "round-20270103/space/assets/whitemodel.js",
+  "bytes": 1462536,
+  "sha256": "de353fa190ec3e6a1c55aaa7cdf70a9af2a00961bb27464fffd2963a6d7ef67f"
+ },
+ {
+  "path": "round-20270103/space/index.html",
+  "bytes": 99018,
+  "sha256": "5c01eee2ca3158f98af9d16d56a9c7db62eb6cdb6b4075bc5df4f91b537b2308"
+ },
+ {
+  "path": "round-20270103/space/space.json",
+  "bytes": 283,
+  "sha256": "7aeb2d6c8ac81e239983e846887621d6d534e92f778cd252e282e902dffed88c"
+ }
+]

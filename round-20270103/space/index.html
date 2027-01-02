@@ -1,0 +1,1385 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<title>手指舞动作库</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preload" as="script" href="assets/whitemodel.js">
+<link rel="preload" as="script" href="assets/page.js">
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=IBM+Plex+Mono:wght@400;600&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet"></noscript>
+<style>
+:root{
+  --bg:#eef0ec; --panel:#ffffff; --panel2:#f6f7f4; --ink:#161a17; --sub:#5c665f;
+  --line:#d9ddd6; --teal:#0b7a66; --teal-bg:#dff2ec; --amber:#9a6206; --amber-bg:#f7ead2;
+  --coral:#d93a52; --stage:#0a0c0e; --radius:16px;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#101315; --panel:#181d20; --panel2:#1e2428; --ink:#eef2ee; --sub:#9aa79e;
+    --line:#2b3338; --teal:#3fd6b4; --teal-bg:#12332c; --amber:#f0b95a; --amber-bg:#3a2c12; --coral:#ff7189; }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:"Noto Sans SC",system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+  padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace}
+.wrap{max-width:1180px;margin:0 auto;padding:18px 16px 48px}
+button{font:inherit;cursor:pointer;min-height:40px}
+h1{font-size:clamp(24px,4.5vw,38px);line-height:1.2;margin:6px 0 8px;font-weight:900;letter-spacing:.01em}
+h2{font-size:19px;margin:0 0 6px;font-weight:800}
+.lede{color:var(--sub);font-size:15px;line-height:1.65;margin:0;max-width:760px}
+.lede b{color:var(--ink)}
+.verdict{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:16px 0 4px}
+.vpill{border-radius:999px;padding:8px 14px;font-weight:800;font-size:14px}
+.vpill.pass{background:var(--teal-bg);color:var(--teal)}
+.vpill.review{background:var(--amber-bg);color:var(--amber)}
+.vpill.src{background:var(--panel);border:1px solid var(--line);color:var(--sub);font-weight:500}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:18px 0}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px}
+.stat .n{font-size:28px;font-weight:900;line-height:1}
+.stat .n small{font-size:14px;color:var(--sub);font-weight:500}
+.stat .t{color:var(--sub);font-size:13px;margin-top:6px;line-height:1.45}
+@media(max-width:640px){.stats{grid-template-columns:repeat(2,1fr)}}
+
+/* GPT white-model player */
+.wm-grid{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:14px;align-items:start}
+@media(max-width:900px){.wm-grid{grid-template-columns:1fr}}
+.wm-card{background:var(--panel);border:1px solid var(--line);border-radius:20px;overflow:hidden}
+.wm-toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 14px}
+.wm-seg{display:flex;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:3px;gap:2px}
+.wm-seg button{border:0;background:transparent;color:var(--sub);border-radius:9px;padding:7px 13px;font-size:14px;font-weight:700;min-height:38px}
+.wm-seg button.active{background:var(--teal-bg);color:var(--teal)}
+.wm-seg.wm-angles{margin-left:auto}
+.wm-seg.wm-angles button{padding:7px 10px}
+.wm-stage{position:relative;background:linear-gradient(#aeaca9,#94928f)} /* 与画布场景中灰一致, 左右不留白带 */
+.wm-stage.dark{background:#000}
+.wm-stage{display:flex;justify-content:center;align-items:center}
+.wm-stage canvas{display:block;margin-inline:auto;width:min(100%,calc(82vh*var(--ar,.8)));aspect-ratio:var(--ar,.8);touch-action:none;cursor:grab;user-select:none}
+.wm-guides{position:absolute;inset:0;pointer-events:none;display:none;
+ background:linear-gradient(to right,transparent calc(33.33% - .5px),rgba(20,30,40,.35) 33.33%,transparent calc(33.33% + .5px)),
+ linear-gradient(to right,transparent calc(66.66% - .5px),rgba(20,30,40,.35) 66.66%,transparent calc(66.66% + .5px)),
+ linear-gradient(to bottom,transparent calc(33.33% - .5px),rgba(20,30,40,.35) 33.33%,transparent calc(33.33% + .5px)),
+ linear-gradient(to bottom,transparent calc(66.66% - .5px),rgba(20,30,40,.35) 66.66%,transparent calc(66.66% + .5px))}
+.wm-guides:after{content:"";position:absolute;inset:5%;border:1px dashed rgba(20,30,40,.45);border-radius:4px}
+.wm-guides.on{display:block}
+.studio{padding:12px 14px 4px;border-top:1px solid var(--line)}
+.st-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:9px}
+.st-lab{font-size:12.5px;font-weight:800;color:var(--sub);width:34px;flex:none}
+.st-seg{display:flex;flex-wrap:wrap;gap:5px}
+.st-seg button{border:1px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:9px;
+ padding:6px 11px;font-size:13px;font-weight:700;min-height:36px}
+.st-seg button.on{background:var(--teal-bg);color:var(--teal);border-color:var(--teal)}
+.st-seg button.rec{color:var(--coral);border-color:var(--coral)}
+.st-sliders{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 16px;margin:2px 0 10px 40px}
+@media(max-width:640px){.st-sliders{grid-template-columns:1fr 1fr;margin-left:0}}
+.st-sliders label{font-size:12px;color:var(--sub);display:grid;gap:1px}
+.st-sliders label span{display:flex;justify-content:space-between}
+.st-sliders label b{color:var(--ink);font-variant-numeric:tabular-nums}
+.st-sliders input{width:100%;accent-color:var(--teal);min-height:24px;margin:0}
+.st-read{font-size:12.5px;color:var(--sub);margin:0 0 10px 40px;line-height:1.6}
+@media(max-width:640px){.st-read{margin-left:0}}
+.st-read b{color:var(--ink)}
+.angles-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;padding:0 14px 14px}
+@media(max-width:560px){.angles-strip{grid-template-columns:repeat(2,1fr)}}
+.angles-strip figure{margin:0}
+.angles-strip canvas{display:block;width:100%;aspect-ratio:4/5;background:#d3d6db;border-radius:11px;border:1px solid var(--line)}
+.angles-strip figcaption{font-size:12px;color:var(--sub);text-align:center;margin-top:5px;font-weight:700}
+.wm-stage canvas:active{cursor:grabbing}
+.wm-corner{position:absolute;left:16px;top:14px;display:grid;gap:2px;color:#394954;pointer-events:none}
+.wm-stage.dark .wm-corner{color:#fff}
+.wm-corner span{font-size:11px;letter-spacing:1px;opacity:.8}
+.wm-corner strong{font-size:17px}
+.wm-cam{position:absolute;right:12px;bottom:12px;display:flex;gap:6px}
+.wm-cam button{border:0;border-radius:10px;background:#ffffffe6;color:#394954;padding:8px 12px;font-size:13px;font-weight:700;box-shadow:0 2px 6px #18364b22}
+.wm-cam button.active{background:var(--teal-bg);color:var(--teal)}
+.wm-metric{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 16px;font-size:13.5px}
+.wm-metric #wmStatus{color:var(--teal);font-weight:800}
+.wm-metric #wmStatus:before{content:"";background:currentColor;border-radius:50%;width:7px;height:7px;margin-right:7px;display:inline-block;vertical-align:1px}
+.wm-metric #wmTip{color:var(--sub)}
+.wm-metric #wmReadout{margin-left:auto;color:var(--sub)}
+.wm-aside{padding:16px}
+.wm-aside .dim{color:var(--sub);font-size:13px;margin:4px 0 12px;line-height:1.55}
+.wm-pill{border-radius:8px;background:var(--panel2);border:1px solid var(--line);font-size:12px;padding:4px 9px;color:var(--sub);white-space:nowrap}
+#wmShelf{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.wm-shelf-head{grid-column:1/-1;font-size:12.5px;font-weight:800;color:var(--sub);margin-top:6px}
+.wm-shelf-head:first-child{margin-top:0}
+.wm-showbtn{margin-top:12px;border:0;border-radius:12px;background:var(--teal);color:#fff;font-weight:800;padding:10px 16px;font-size:14px}
+@media(prefers-color-scheme:dark){.wm-showbtn{color:#06382c}}
+.wm-tile{position:relative;border-radius:11px;overflow:hidden;border:1px solid var(--line);background:var(--panel)}
+.wm-tile.selected{border-color:var(--teal);box-shadow:0 0 0 1px var(--teal)}
+.wm-tile.selected .wm-choose{color:var(--teal)}
+.wm-choose{display:block;width:100%;border:0;background:none;color:var(--ink);border-radius:0;padding:0 0 7px;font-size:12.5px;font-weight:700;min-height:0}
+.wm-choose canvas{display:block;background:#d3d6db;width:100%;aspect-ratio:1.24;margin-bottom:6px}
+.wm-weight{position:absolute;right:4px;top:4px;border:none;color:#34584e;background:#ffffffeb;padding:1px 6px;min-width:26px;font:600 11px/18px system-ui;border-radius:6px;min-height:0}
+.wm-weight[data-w="3"]{color:#fff;background:var(--teal)}
+.wm-weight[data-w="0"]{background:#475364;color:white}
+.wm-tile.muted canvas{opacity:.4}
+.wm-new{display:inline-block;font-style:normal;font-size:10px;font-weight:900;line-height:1;padding:2px 5px;border-radius:5px;background:var(--teal);color:#fff;vertical-align:1px;white-space:nowrap}
+@media(prefers-color-scheme:dark){.wm-new{color:#06382c}}
+.wm-slot .wm-new{margin-left:2px}
+@media(max-width:640px){.wm-slot .wm-new{display:none}}
+.wm-params{display:flex;gap:9px;justify-content:space-between;align-items:center;margin-top:14px}
+.wm-params label{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--sub)}
+.wm-params input{width:76px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);color:var(--ink);padding:7px 8px;font:inherit;font-variant-numeric:tabular-nums}
+.wm-row{display:flex;gap:10px;margin-top:12px}
+.wm-row button{flex:1;border-radius:12px;padding:10px;font-size:14px;font-weight:800}
+.wm-btn{border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+.wm-btn.primary{border:0;background:var(--teal);color:#fff}
+@media(prefers-color-scheme:dark){.wm-btn.primary{color:#06382c}}
+#wmNote{color:var(--teal);font-size:13px;min-height:18px;margin-top:10px}
+.wm-timeline{margin-top:14px;padding:14px 16px}
+.audit-card{margin-top:14px;padding:14px 16px}
+.audit-head{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.audit-head h3{margin:0;font-size:16px}
+.audit-head .vpill{margin-left:auto}
+.audit-note{color:var(--sub);font-size:13px;line-height:1.6;margin:8px 0}
+.audit-btns{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
+.audit-btns button{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:10px;padding:9px 14px;font-size:13.5px;font-weight:800;cursor:pointer;min-height:40px}
+.audit-btns button.primary{border:0;background:var(--teal);color:#fff}
+@media(prefers-color-scheme:dark){.audit-btns button.primary{color:#06382c}}
+.audit-btns button:disabled{opacity:.45;cursor:default}
+.audit-row{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:baseline;padding:7px 0;border-top:1px solid var(--line);font-size:13.5px}
+.audit-row .audit-metrics{color:var(--sub);font-size:12.5px;line-height:1.55;flex:1 1 260px}
+#solveOut h4{margin:14px 0 4px;font-size:14.5px}
+
+.wm-tools{display:flex;align-items:center;gap:14px}
+#wmPlay{border:0;border-radius:999px;background:var(--teal);color:#fff;font-weight:900;padding:11px 22px;font-size:15px;flex:0 0 auto}
+@media(prefers-color-scheme:dark){#wmPlay{color:#06382c}}
+#wmClock{color:var(--sub);white-space:nowrap}
+#wmProgress{flex:1;min-width:40px;accent-color:var(--teal);cursor:pointer}
+#wmSlots{display:grid;grid-template-columns:repeat(8,1fr);gap:7px;margin-top:13px}
+@media(max-width:640px){#wmSlots{grid-template-columns:repeat(4,minmax(0,1fr))}.wm-slot{font-size:12px;padding:7px 2px;gap:1px;justify-content:center;flex-direction:column}.wm-slot small{font-size:9.5px}}
+.wm-slot{display:flex;align-items:center;gap:7px;border:1px solid transparent;background:var(--panel2);color:var(--sub);border-radius:10px;padding:11px 9px;font-size:13px;font-weight:700;white-space:nowrap;justify-content:flex-start;min-width:0;overflow:hidden}
+.wm-slot small{font:11px "IBM Plex Mono",monospace;color:var(--sub)}
+.wm-slot.active{background:var(--teal-bg);color:var(--teal);border-color:var(--teal)}
+.wm-slot.active small{color:var(--teal)}
+a.vpill{text-decoration:none}
+/* bench */
+.bench{display:grid;grid-template-columns:minmax(300px,460px) 1fr;gap:14px;align-items:start}
+@media(max-width:860px){.bench{grid-template-columns:1fr}}
+.stage-card{background:var(--stage);border-radius:20px;overflow:hidden;color:#e8f2ee}
+.stage-top{display:flex;flex-wrap:wrap;gap:8px;padding:12px;align-items:center}
+.seg{display:flex;background:#1b2126;border-radius:12px;padding:3px;gap:2px}
+.seg button{border:0;background:transparent;color:#aebbb4;border-radius:9px;padding:7px 13px;font-size:14px;font-weight:700;min-height:38px}
+.seg button.on{background:#e9f5f0;color:#0b5c4d}
+.seg.angles{margin-left:auto}
+.seg.angles button{padding:7px 10px}
+canvas#stage{display:block;width:100%;aspect-ratio:9/10.6;background:#050607}
+.stage-bot{display:flex;gap:10px;align-items:center;padding:12px 14px;flex-wrap:wrap}
+.stage-bot .cur{font-weight:800;font-size:16px}
+.stage-bot .meta{color:#93a69c;font-size:13px}
+.playbtn{margin-left:auto;border:0;border-radius:999px;background:#2ee6b8;color:#06382c;font-weight:900;padding:10px 18px;font-size:15px}
+.playbtn.stop{background:#ff7189;color:#3d0a14}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:18px}
+.panel + .panel{margin-top:14px}
+.gate-list{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
+.gate-list li{display:flex;flex-wrap:wrap;gap:10px;align-items:baseline;font-size:14px;line-height:1.5}.gate-list li>*{min-width:0;overflow-wrap:anywhere}
+.dot{flex:0 0 auto;width:10px;height:10px;border-radius:50%;transform:translateY(1px)}
+.dot.ok{background:var(--teal)} .dot.warn{background:#e09a1f} .dot.bad{background:var(--coral)}
+.gate-list .val{margin-left:auto;text-align:right;color:var(--sub);font-size:13px;white-space:normal;overflow-wrap:anywhere}
+/* 过渡扫描台 */
+.tr-list{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
+.tr-row{border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:var(--panel2)}
+.tr-main{display:flex;flex-wrap:wrap;gap:5px 12px;align-items:baseline;font-size:14px}
+.tr-pair{font-weight:800}
+.tr-key{color:var(--sub);font-size:12px}
+.tr-metrics{margin-left:auto;color:var(--sub);font-size:13px;white-space:nowrap}
+.tr-metrics b{color:var(--ink)}
+.tr-metrics .bad{color:var(--coral);font-weight:800}
+.tr-verdict{border-radius:999px;padding:2px 10px;font-weight:800;font-size:12.5px}
+.tr-verdict.pass{background:var(--teal-bg);color:var(--teal)}
+.tr-verdict.review{background:var(--amber-bg);color:var(--amber)}
+.tr-advice{margin-top:6px;color:var(--sub);font-size:13px;line-height:1.55}
+.tr-advice b{color:var(--ink)}
+@media(max-width:560px){.tr-metrics{margin-left:0;white-space:normal}}
+[data-panel="transition"] .gate-list li{flex-wrap:wrap}
+[data-panel="transition"] .gate-list .val{white-space:normal}
+[data-panel="transition"] .stat .t{overflow-wrap:anywhere}
+.tr-row{min-width:0}.tr-main>*{min-width:0;overflow-wrap:anywhere}
+table{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{color:var(--sub);font-weight:600;white-space:nowrap}
+td.mono{font-size:12.5px;line-height:1.55;word-break:break-all}
+.handtag{display:inline-block;border-radius:6px;padding:1px 7px;font-weight:800;font-size:12px}
+.handtag.L{background:var(--teal-bg);color:var(--teal)}
+.handtag.R{background:#fbe3e8;color:var(--coral)}
+@media(prefers-color-scheme:dark){.handtag.R{background:#3d1620}}
+.curls{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:12px}
+@media(max-width:520px){.curls{grid-template-columns:1fr}}
+.curl h4{margin:0 0 8px;font-size:13px}
+.crow{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--sub);margin:5px 0}
+.crow .fn{width:38px;flex:0 0 auto;white-space:nowrap}
+.bar{flex:1;height:8px;border-radius:99px;background:var(--panel2);border:1px solid var(--line);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:99px}
+.crow .cv{width:34px;text-align:right}
+.note{color:var(--sub);font-size:13.5px;line-height:1.65}
+.note b{color:var(--ink)}
+/* grid */
+.sec-head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:30px 0 12px}
+.sec-head h2{margin:0}
+.filters{margin-left:auto;display:flex;gap:6px}
+.filters button{border:1px solid var(--line);background:var(--panel);color:var(--sub);border-radius:999px;padding:8px 16px;font-weight:700;font-size:14px}
+.filters button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:12px}
+.card{border:2px solid transparent;background:var(--panel);border-radius:16px;overflow:hidden;padding:0;text-align:left;color:var(--ink)}
+.card.sel{border-color:var(--teal)}
+.card img{display:block;width:100%;aspect-ratio:3/3.4;object-fit:cover;object-position:50% 22%;background:#000}
+.card .cb{padding:10px 12px 12px}
+.card .nm{font-weight:800;font-size:15px;line-height:1.35}
+.card .cm{color:var(--sub);font-size:12px;margin-top:4px;line-height:1.5}
+.badge{display:inline-block;border-radius:6px;padding:1px 7px;font-size:11.5px;font-weight:900;vertical-align:1px}
+.badge.pass{background:var(--teal-bg);color:var(--teal)}
+.badge.review{background:var(--amber-bg);color:var(--amber)}
+/* layers */
+.layers{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+@media(max-width:860px){.layers{grid-template-columns:1fr}}
+.layer{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+.layer .big{font-size:24px;font-weight:900;margin:4px 0}
+.layer p{color:var(--sub);font-size:13.5px;line-height:1.65;margin:6px 0 0}
+.chan{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+@media(max-width:860px){.chan{grid-template-columns:repeat(2,1fr)}}
+.chan figure{margin:0;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+.chan img{display:block;width:100%;aspect-ratio:1/1;object-fit:cover;background:#000}
+.chan figcaption{padding:10px 12px;font-size:13px;line-height:1.55;color:var(--sub)}
+.chan figcaption b{color:var(--ink);display:block;font-size:14px}
+.limits{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:18px}
+.limits ul{margin:8px 0 0;padding-left:20px;color:var(--sub);font-size:14px;line-height:1.75}
+.limits b{color:var(--ink)}
+footer{color:var(--sub);font-size:12.5px;line-height:1.7;margin-top:28px;border-top:1px solid var(--line);padding-top:14px}
+/* self-check loop */
+.sc-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 320px;gap:14px;align-items:start}
+@media(max-width:980px){.sc-grid{grid-template-columns:1fr 1fr}.sc-side{grid-column:1/-1}}
+@media(max-width:600px){.sc-grid{grid-template-columns:1fr}}
+.sc-fig{margin:0;background:var(--panel);border:1px solid var(--line);border-radius:20px;overflow:hidden}
+.sc-fig img,.sc-fig canvas{display:block;width:100%;aspect-ratio:1;object-fit:cover;object-position:50% 56%;background:#111}
+.sc-fig canvas{background:#d3d6db}
+.sc-fig figcaption{padding:11px 14px;font-size:13px;line-height:1.6;color:var(--sub)}
+.sc-fig figcaption b{color:var(--ink);display:block;font-size:14.5px}
+.sc-err{font-size:30px;font-weight:900;line-height:1.1}
+.sc-err small{font-size:13px;color:var(--sub);font-weight:500}
+.sc-log{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:7px;font-size:13px;line-height:1.55;color:var(--sub)}
+.sc-log b{color:var(--ink)}
+.sc-log .mono{color:var(--teal);font-weight:600}
+.sc-strip{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.sc-shot{flex:1 1 104px;max-width:150px;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.sc-shot canvas{display:block;width:100%;aspect-ratio:1.18;background:#d3d6db}
+.sc-shot div{padding:6px 8px;font-size:11.5px;line-height:1.45;color:var(--sub)}
+.sc-shot div b{color:var(--ink);display:block;font-size:12px}
+.sc-sliders{display:grid;grid-template-columns:1fr 1fr;gap:10px 18px;margin-top:14px}
+@media(max-width:600px){.sc-sliders{grid-template-columns:1fr}}
+.sc-sliders label{font-size:13px;color:var(--sub);display:grid;gap:4px}
+.sc-sliders label span{display:flex;justify-content:space-between}
+.sc-sliders label b{color:var(--ink)}
+.sc-sliders input{width:100%;accent-color:var(--teal);min-height:28px}
+.sc-btns{display:flex;flex-wrap:wrap;gap:9px;margin-top:14px}
+.sc-btns button{border-radius:12px;padding:10px 16px;font-size:14px;font-weight:800;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+.sc-btns button.primary{border:0;background:var(--teal);color:#fff}
+@media(prefers-color-scheme:dark){.sc-btns button.primary{color:#06382c}}
+
+/* pose-finger-dance calibration */
+.pfd-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start}
+@media(max-width:900px){.pfd-grid{grid-template-columns:1fr 1fr}.pfd-grid .sc-fig:first-child{grid-column:1/-1}}
+@media(max-width:560px){.pfd-grid{grid-template-columns:1fr}}
+.pfd-2col{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start;margin-top:14px}
+@media(max-width:900px){.pfd-2col{grid-template-columns:1fr}}
+.pfd-controls{display:flex;flex-wrap:wrap;gap:9px;align-items:center;margin-top:14px}
+.pfd-controls button{border-radius:12px;padding:10px 15px;font-size:14px;font-weight:800;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+.pfd-controls button.on{background:var(--teal-bg);color:var(--teal);border-color:var(--teal)}
+.pfd-controls button.primary{border:0;background:var(--teal);color:#fff}
+@media(prefers-color-scheme:dark){.pfd-controls button.primary{color:#06382c}}
+#pfdBeat{flex:1;min-width:140px;accent-color:var(--teal);min-height:32px}
+#pfdClock{color:var(--sub);white-space:nowrap}
+.pfd-cands{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px}
+@media(max-width:860px){.pfd-cands{grid-template-columns:1fr}}
+.pfd-cand{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+.pfd-cand.rec{border-color:var(--teal);box-shadow:0 0 0 1px var(--teal)}
+.pfd-cand h3{margin:0 0 4px;font-size:16px}
+.pfd-cand p{color:var(--sub);font-size:13.5px;line-height:1.65;margin:6px 0}
+.pfd-cand .mono{font-size:12.5px;color:var(--sub);line-height:1.7;display:block}
+.pfd-cand button{margin-top:10px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:10px;padding:8px 14px;font-weight:800;font-size:13.5px}
+.pfd-status{font-weight:900;font-size:15px}
+.seq-lab{font-size:12.5px;font-weight:800;color:var(--sub);margin:14px 0 6px}
+.seq-lab:first-of-type{margin-top:10px}
+.pfd-status.pass{color:var(--teal)} .pfd-status.warn{color:var(--amber)}
+/* Claude full-body rig + finger-seq */
+.fb-grid{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:14px;align-items:start}
+@media(max-width:900px){.fb-grid{grid-template-columns:1fr}}
+.fb-stage{position:relative;background:linear-gradient(#d7dae0,#c6c9d0);border-radius:20px;overflow:hidden;border:1px solid var(--line)}
+.fb-stage canvas{display:block;width:100%;aspect-ratio:4/4.7;touch-action:none;cursor:grab}
+.fb-stage canvas:active{cursor:grabbing}
+.fb-corner{position:absolute;left:16px;top:14px;color:#394954;pointer-events:none;display:grid;gap:2px}
+.fb-corner span{font-size:11px;letter-spacing:1px;opacity:.8}
+.fb-corner strong{font-size:17px}
+.fb-cam{position:absolute;right:12px;bottom:12px;display:flex;gap:6px}
+.fb-cam button{border:0;border-radius:10px;background:#ffffffe6;color:#394954;padding:8px 12px;font-size:13px;font-weight:700;box-shadow:0 2px 6px #18364b22}
+.fb-cam button.on{background:var(--teal-bg);color:var(--teal)}
+.fb-panel{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:16px}
+.fb-panel h3{margin:14px 0 8px;font-size:14px}
+.fb-panel h3:first-child{margin-top:0}
+.fb-btns{display:flex;flex-wrap:wrap;gap:7px}
+.fb-btns button{border:1px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:10px;padding:8px 12px;font-size:13.5px;font-weight:700;min-height:38px}
+.fb-btns button.on{background:var(--teal-bg);color:var(--teal);border-color:var(--teal)}
+.fb-btns button.primary{border:0;background:var(--teal);color:#fff}
+@media(prefers-color-scheme:dark){.fb-btns button.primary{color:#06382c}}
+.fb-sliders{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px}
+.fb-sliders label{font-size:12.5px;color:var(--sub);display:grid;gap:2px}
+.fb-sliders label span{display:flex;justify-content:space-between;gap:6px}
+.fb-sliders label b{color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.fb-sliders input{width:100%;accent-color:var(--teal);min-height:26px;margin:0}
+.fb-selects{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.fb-selects label{font-size:12.5px;color:var(--sub);display:grid;gap:4px}
+.fb-selects select{font:inherit;font-size:14px;color:var(--ink);background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:9px;min-height:42px;width:100%}
+.fb-read{font-size:13px;line-height:1.7;color:var(--sub);margin-top:12px}
+.fb-read b{color:var(--ink)}
+.fb-3col{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:14px}
+@media(max-width:860px){.fb-3col{grid-template-columns:1fr}}
+.fb-3col .layer .big{font-size:19px}
+.sign-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px;max-height:438px;overflow-y:auto;padding-right:2px}
+.sign-grid button{border:1px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:9px;padding:7px 4px;font-size:12.5px;font-weight:700;min-height:36px;word-break:break-all}
+.sign-grid button.on{background:var(--teal-bg);color:var(--teal);border-color:var(--teal)}
+.sign-grid button.w0{opacity:.45}
+.sign-grid button .wm-new{margin-left:3px}
+
+/* ===== UX declutter: one bench at a time, stage first, readings always visible ===== */
+.wrap{max-width:1240px;padding:10px 14px 44px}
+.topbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
+.topbar h1{font-size:21px;margin:2px 0}
+.verdict{margin:0;gap:6px}
+.topbar details.intro-details{flex:1 1 100%;order:3;margin:0}
+.vpill{padding:5px 11px;font-size:12.5px}
+details.intro-details,details.panel-intro{margin:6px 0 2px}
+details.intro-details>summary,details.panel-intro>summary{cursor:pointer;color:var(--teal);font-size:13px;font-weight:700;padding:6px 0;list-style-position:inside}
+details.intro-details .lede,details.panel-intro .lede{font-size:14px;margin-top:4px}
+.stats{margin:10px 0 4px}
+.worknav{position:sticky;top:0;z-index:60;display:flex;flex-wrap:wrap;gap:6px;align-items:center;
+  background:var(--bg);padding:9px 0;border-bottom:1px solid var(--line);margin-bottom:4px}
+.worknav button{border:1px solid var(--line);background:var(--panel);color:var(--sub);border-radius:999px;
+  padding:8px 15px;font-size:14px;font-weight:800;min-height:42px}
+.worknav button[aria-selected="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.worknav .spacer{flex:1}
+.worknav .hint{color:var(--sub);font-size:12px}
+.worknav #focusBtn[aria-pressed="true"]{background:var(--teal-bg);color:var(--teal);border-color:var(--teal)}
+.tab-panel[hidden]{display:none}
+.sec-head{margin:14px 0 8px}
+.sec-head h2{font-size:18px}
+button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+/* studio: picture first, capped height so play + one control group stay in reach */
+.wm-grid{grid-template-columns:minmax(0,1fr) 302px;gap:12px}
+body.focus .wm-grid{grid-template-columns:minmax(0,1fr)}
+body.focus .wm-aside{display:none}
+.wm-stage canvas{width:min(100%,calc(64vh*var(--ar,.8)))}
+.wm-toolbar{padding:9px 12px;gap:6px}
+.wm-seg button{min-height:42px;padding:8px 12px}
+.st-tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.st-tabs button{border:1px solid var(--line);background:var(--panel2);color:var(--sub);border-radius:999px;
+  padding:7px 14px;font-size:13.5px;font-weight:800;min-height:40px}
+.st-tabs button[aria-selected="true"]{background:var(--teal-bg);color:var(--teal);border-color:var(--teal)}
+.st-group[hidden]{display:none}
+.st-seg button{min-height:44px;padding:9px 13px;font-size:14px}
+.st-lab{width:auto;min-width:36px;font-size:13px}
+.st-read{margin-left:0;font-size:13px}
+.fem-row{display:grid;grid-template-columns:auto minmax(0,1fr) 54px;gap:6px 12px;align-items:center;
+  padding:8px 14px;border-top:1px solid var(--line);background:var(--panel2)}
+.fem-row label{font-size:13.5px;font-weight:800;line-height:1.25}
+.fem-row label span{display:block;font-size:11px;font-weight:500;color:var(--sub)}
+.fem-row input{width:100%;accent-color:var(--teal);min-height:36px;margin:0;cursor:pointer}
+.fem-row b{color:var(--teal);font-size:16px;text-align:right;font-variant-numeric:tabular-nums}
+@media(max-width:700px){.fem-row{padding:5px 12px}.fem-row input{min-height:32px}}
+.bloom-ctl{padding:8px 14px 10px;border-top:1px solid var(--line);background:var(--panel2)}
+.bloom-ctl h3{margin:0 0 6px;font-size:13.5px;font-weight:800}
+.bloom-ctl h3 span{font-size:11px;font-weight:500;color:var(--sub);margin-left:6px}
+.bloom-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 18px}
+.bloom-grid label{display:grid;grid-template-columns:64px minmax(0,1fr) 52px;align-items:center;gap:8px;font-size:12.5px;font-weight:700}
+.bloom-grid input{width:100%;accent-color:var(--teal);min-height:32px;margin:0;cursor:pointer}
+.bloom-grid b{color:var(--teal);font-size:13px;text-align:right;font-variant-numeric:tabular-nums}
+.bloom-axis{grid-column:1/-1;font-size:11px;font-weight:800;color:var(--sub);margin-top:4px}
+.preset-row{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.preset-row input{flex:1;min-width:140px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:inherit;font-size:13px}
+.preset-row button{padding:8px 14px;border-radius:10px;border:1px solid var(--teal);background:var(--teal-bg);color:var(--teal);font-weight:800;cursor:pointer}
+@media(max-width:700px){.bloom-ctl{padding:6px 12px 8px}.bloom-grid{gap:0 12px}.bloom-grid label{grid-template-columns:56px minmax(0,1fr) 46px;font-size:12px}}
+.angles-strip[hidden]{display:none}
+#wmShelf{max-height:438px;overflow-y:auto;padding-right:4px;overscroll-behavior:contain}
+.wm-aside{padding:14px}
+.wm-aside details.panel-intro{margin:2px 0 8px}
+.wm-timeline{position:sticky;bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));z-index:40;
+  margin-top:12px;padding:10px 14px;box-shadow:0 -6px 24px rgba(10,20,16,.14)}
+#wmSlots{margin-top:9px;gap:6px}
+.wm-slot{padding:8px 9px;min-height:44px}
+/* full-body panel: accordion groups, readout pinned visible below */
+.fb-acc-btn{width:100%;text-align:left;border:0;background:none;color:var(--ink);font:inherit;font-weight:800;
+  padding:10px 2px;min-height:44px;display:flex;justify-content:space-between;align-items:center}
+.fb-acc-btn:after{content:"▸";color:var(--sub)}
+.fb-acc-btn[aria-expanded="true"]:after{content:"▾"}
+.fb-panel h3{margin:2px 0 0;border-top:1px solid var(--line)}
+.fb-panel h3:first-child{border-top:0}
+.fb-acc[hidden]{display:none}
+.fb-acc{padding-bottom:12px}
+.fb-btns button{min-height:44px}
+.fb-read{border-top:1px solid var(--line);padding-top:10px}
+/* calibration benches: front + 45deg stay side by side, status/gates never folded */
+.pfd-status{font-size:17px}
+.sign-grid{grid-template-columns:repeat(auto-fill,minmax(72px,1fr));max-height:400px}
+.sign-grid button{min-height:44px}
+.filters button{min-height:42px}
+.sc-fig img,.sc-fig canvas{max-height:52vh}
+canvas#stage{width:min(100%,calc(60vh*.849));margin:0 auto}
+.bench{grid-template-columns:minmax(300px,430px) 1fr}
+@media(max-width:900px){.wm-grid{grid-template-columns:1fr}.bench{grid-template-columns:1fr}}
+@media(max-width:700px){
+  .wrap{padding:8px 10px 40px}
+  .topbar h1{font-size:19px}
+  .worknav{gap:5px;padding:7px 0}
+  .worknav button{padding:7px 11px;font-size:13.5px;min-height:40px}
+  .worknav .hint{display:none}
+  .wm-stage canvas{width:min(100%,calc(52vh*var(--ar,.8)))}
+  .wm-seg.wm-angles{margin-left:0}
+  #wmShelf{max-height:330px}
+  .pfd-grid{grid-template-columns:1fr 1fr;gap:9px}
+  .pfd-grid>*:first-child{grid-column:1/-1}
+  .sc-fig figcaption{padding:8px 10px;font-size:12px}
+  .sign-grid{max-height:196px}
+  .grid{grid-template-columns:1fr 1fr;gap:9px}
+  .stats{grid-template-columns:1fr 1fr}
+  #wmPlay{padding:10px 16px}
+}
+.fine-grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px;align-items:start}
+@media(max-width:900px){.fine-grid{grid-template-columns:1fr}}
+.fine-sliders{display:grid;grid-template-columns:1fr 1fr;gap:6px 18px;margin-top:10px}
+@media(max-width:640px){.fine-sliders{grid-template-columns:1fr}}
+.fine-sliders label{font-size:12.5px;color:var(--sub);display:grid;gap:1px}
+.fine-sliders label span{display:flex;justify-content:space-between}
+.fine-sliders label b{color:var(--ink);font-variant-numeric:tabular-nums}
+.fine-sliders input{width:100%;accent-color:var(--teal);min-height:26px;margin:0}
+.fine-chart{width:100%;height:auto;display:block;background:var(--panel2);border:1px solid var(--line);border-radius:12px}
+.fine-legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--sub);margin-top:8px}
+.fine-legend i{display:inline-block;width:16px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
+.fine-table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
+.fine-table td,.fine-table th{padding:6px 7px;border-top:1px solid var(--line);text-align:left;vertical-align:top;line-height:1.5}
+.fine-table th{color:var(--sub);font-weight:700;border-top:0}
+.fine-figs{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+@media(max-width:700px){.fine-figs{grid-template-columns:1fr 1fr}}
+.fine-figs figure{margin:0}
+.fine-figs img{width:100%;border-radius:11px;display:block;background:#000}
+.fine-figs figcaption{font-size:12px;color:var(--sub);margin-top:5px;line-height:1.5}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+/* mobile first screen: picture + play reachable, chrome compressed to a few lines */
+.wm-timeline{position:static;box-shadow:none}
+@media(max-width:700px){
+  .topbar{gap:4px 8px}
+  .topbar h1{font-size:17px}
+  .vpill{font-size:11.5px;padding:3px 9px}
+  .vpill.src{display:none}
+  details.intro-details{display:inline-block;margin:0 10px 0 0;vertical-align:top}
+  .topbar details.intro-details{flex:none;order:0}
+  details.intro-details>summary,details.panel-intro>summary{font-size:12.5px;padding:3px 0}
+  details.intro-details[open]{display:block}
+  .worknav{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:6px 0}
+  .worknav::-webkit-scrollbar{display:none}
+  .worknav button{flex:none;min-height:38px;padding:6px 12px}
+  .worknav .spacer{display:none}
+  .sec-head{margin:8px 0 2px}
+  .sec-head h2{font-size:16px}
+  .sec-head .vpill{display:none}
+  details.panel-intro{margin:0}
+  .wm-toolbar{padding:6px 8px}
+  .wm-seg button{min-height:38px;padding:6px 10px;font-size:13px}
+  .wm-stage canvas{width:min(100%,calc(36vh*var(--ar,.8)))}
+  .wm-cam{top:10px;bottom:auto}
+  #wmBeatRead,.wm-slot-tools{display:none}
+  .wm-slot{min-height:36px}
+  .wm-timeline{position:static;padding:8px 10px;box-shadow:none}
+  .wm-tools{gap:9px}
+  #wmSlots{grid-template-columns:repeat(8,1fr);margin-top:7px}
+  .wm-slot{font-size:0;justify-content:center;padding:6px 0;min-height:40px;flex-direction:row}
+  .wm-slot small{font-size:12.5px}
+  .tab-panel{padding-bottom:104px}
+}
+/* beat grid: slot width follows span (bloom 4 beats = 2 slots wide), ticks mark beats */
+#wmSlots{display:flex}
+.wm-slot{flex:var(--span,1) 1 0;flex-direction:column;align-items:stretch;gap:4px;text-align:left}
+.wm-slot-top{display:flex;align-items:center;gap:6px;min-width:0}
+.wm-slot-name{overflow:hidden;text-overflow:ellipsis}
+.wm-slot-span{margin-left:auto;font:11px "IBM Plex Mono",monospace;color:var(--sub);flex:none}
+.wm-slot.active .wm-slot-span{color:var(--teal)}
+.wm-beats{position:relative;display:block;height:11px;border-top:1px solid var(--line)}
+.wm-tick{position:absolute;top:0;width:2px;height:5px;margin-left:-1px;background:var(--sub);opacity:.55}
+.wm-tick.down{height:9px;background:var(--teal);opacity:1}
+.wm-ev{position:absolute;top:3px;width:7px;height:7px;margin-left:-3.5px;border-radius:50%;background:var(--panel);border:2px solid var(--sub)}
+.wm-ev.peak{background:var(--teal);border-color:var(--teal)}
+.wm-slot{cursor:pointer}
+.wm-slot.off{opacity:.45;filter:grayscale(1)}
+.wm-slot.off .wm-slot-name{text-decoration:line-through}
+.wm-beat-details tr.off{opacity:.5}
+.wm-slot-tools{display:flex;align-items:center;gap:10px;margin-top:9px;flex-wrap:wrap}
+.wm-slot-tools .hint{font-size:12.5px;color:var(--sub);line-height:1.5}
+#wmAllOn{margin-left:auto;border:1px solid var(--teal);background:var(--teal-bg);color:var(--teal);border-radius:999px;padding:7px 14px;font-size:13px;font-weight:800;cursor:pointer;min-height:36px}
+#wmAllOn[hidden]{display:none}
+#wmBeatRead{margin-top:9px;font-size:12.5px;color:var(--sub);line-height:1.5}
+#wmBeatRead b{color:var(--teal)}
+.wm-beat-details{margin-top:6px;font-size:12.5px;color:var(--sub)}
+.wm-beat-details summary{cursor:pointer;padding:4px 0;font-weight:700}
+.wm-beat-details table{width:100%;border-collapse:collapse;margin-top:4px}
+.wm-beat-details td{padding:5px 6px;border-top:1px solid var(--line);vertical-align:top;line-height:1.45}
+.wm-beat-details td:first-child{font-family:"IBM Plex Mono",monospace;white-space:nowrap}
+@media(max-width:700px){
+  #wmSlots{display:flex}
+  .wm-slot{font-size:12px;padding:6px 5px;min-height:44px}
+  .wm-slot-name{display:none}
+  .wm-slot-span{display:none}
+  .wm-slot.wide .wm-slot-span{display:block;font-size:10px}
+  .wm-beat-details td{padding:5px 3px}
+  .wm-slot-tools{margin-top:6px;gap:8px}
+  .wm-slot-tools .hint{font-size:11.5px}
+  #wmAllOn{padding:5px 12px;min-height:32px}
+}
+/* 歌词语义编排台 */
+.ly-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start;margin-top:14px}
+@media(max-width:900px){.ly-grid{grid-template-columns:1fr}}
+.ly-lex{display:grid;gap:6px;margin-top:8px}
+.ly-lex-row{display:flex;flex-wrap:wrap;gap:6px;align-items:baseline;font-size:13px;line-height:1.5}
+.ly-kw{font-weight:900;background:var(--teal-bg);color:var(--teal);border-radius:7px;padding:1px 8px;white-space:nowrap}
+.ly-arrow{color:var(--sub)}
+.ly-meta{color:var(--sub);font-size:12px}
+.ly-input{width:100%;min-height:118px;resize:vertical;border:1px solid var(--line);border-radius:12px;
+  background:var(--panel2);color:var(--ink);font:14px/1.7 "IBM Plex Mono","Noto Sans SC",monospace;padding:10px 12px}
+.ly-num{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px;font-size:13px;color:var(--sub)}
+.ly-num input{width:76px;border:1px solid var(--line);border-radius:9px;background:var(--panel2);
+  color:var(--ink);padding:7px 9px;font:inherit;min-height:38px}
+.ly-tl{display:grid;gap:5px;margin-top:10px}
+.ly-row{display:grid;grid-template-columns:118px minmax(0,1fr) 86px;gap:9px;align-items:center;font-size:12.5px}
+.ly-row .ly-lab{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ly-row .ly-lab small{display:block;color:var(--sub);font-weight:500;font-size:11.5px;overflow:hidden;text-overflow:ellipsis}
+.ly-track{position:relative;height:16px;background:var(--panel2);border:1px solid var(--line);border-radius:8px}
+.ly-bar{position:absolute;top:2px;bottom:2px;background:var(--teal);opacity:.32;border-radius:6px;min-width:3px}
+.ly-land{position:absolute;top:1px;bottom:1px;width:3px;margin-left:-1.5px;background:var(--teal);border-radius:2px}
+.ly-row.filler .ly-bar{background:var(--sub);opacity:.22}
+.ly-row.filler .ly-land{background:var(--sub)}
+.ly-row .ly-beat{color:var(--sub);font-family:"IBM Plex Mono",monospace;font-size:11.5px;text-align:right;white-space:nowrap}
+.ly-playhead{position:relative;height:0}
+@media(max-width:560px){.ly-row{grid-template-columns:88px minmax(0,1fr) 70px;gap:6px}}
+
+/* UI declutter 2027-01-02: 播放栏吸底常显, 首屏可达 */
+.wm-timeline{position:sticky;bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));z-index:45;
+  margin-top:10px;padding:9px 12px;box-shadow:0 -6px 24px rgba(10,20,16,.16);background:var(--panel)}
+.wm-timeline .wm-slot-tools,.wm-timeline #wmBeatRead{display:none}
+@media(max-width:700px){
+  .wm-stage canvas{width:min(100%,calc(46vh*var(--ar,.8)))}
+  .wm-timeline{padding:7px 9px}
+  #wmSlots{margin-top:6px}
+  .tab-panel{padding-bottom:16px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+  <h1>手指舞白模</h1>
+    <div class="verdict">
+    <span class="vpill pass">✓ 交叠开花掌心相对 · 指天肘摆角修复 · 动作审计 29/29 PASS · 全矩阵过渡 812/812（1/64 密帧）· 错半拍非接触 240/240 已接入播放</span>
+    <span class="vpill review">手语专名 9 条脑补 · w=0 待目检</span>
+    
+  </div>
+  </div>
+
+  
+  <nav class="worknav" id="worknav" role="tablist" aria-label="测试台切换">
+    <button role="tab" data-tab="studio" aria-selected="true">拍摄台 · 交叠开花</button>
+    <button role="tab" data-tab="fine" aria-selected="false">细颗粒动作流</button>
+    <button role="tab" data-tab="transition" aria-selected="false">过渡扫描</button>
+    <button role="tab" data-tab="lyric" aria-selected="false">歌词语义</button>
+    <button role="tab" data-tab="fullbody" aria-selected="false">全身控制</button>
+    <button role="tab" data-tab="pfd" aria-selected="false">比心校准</button>
+    <button role="tab" data-tab="sign" aria-selected="false">手语 102</button>
+    <button role="tab" data-tab="selfcheck" aria-selected="false">自查循环</button>
+    <button role="tab" data-tab="extract" aria-selected="false">提取验证</button>
+    <button role="tab" data-tab="library" aria-selected="false">库与说明</button>
+    <span class="spacer"></span>
+    <span class="hint">数字键切换</span>
+    <button id="focusBtn" aria-pressed="false" title="隐藏手势库，画面占满宽度">专注画面</button>
+  </nav>
+  <noscript><style>.tab-panel{display:block!important}.worknav{display:none}</style></noscript>
+
+
+  <section class="tab-panel" data-panel="transition" hidden>
+  <div class="sec-head" id="transition" style="margin-top:26px">
+    <h2>过渡扫描</h2>
+    <span class="vpill pass" style="font-size:13px">掌心相对+肘摆角轮后全矩阵 812 边现算（页面 1/8 拍复扫，离线 1/64 密帧全矩阵 812/812 全零，交叉握拳→交叠开花落点已由叠腕分层弧修复，2027-01-02）· 可点下方按钮复扫</span>
+  </div>
+    <div class="panel">
+    <h2>当前编排相邻边（现算，含闭环边）</h2>
+    <p class="pfd-status" id="trStatus" role="status" style="font-size:14px;margin:8px 0 0">等待扫描…</p>
+    <ul class="tr-list" id="trList"></ul>
+    <div class="pfd-controls">
+      <button id="trRescan" class="primary">重新扫描当前编排</button>
+      <button id="trMatrix" class="primary">全矩阵扫描（29×28=812 边）</button>
+      <button id="trRepair" class="primary">插入中转修复 REVIEW 边</button>
+      <span class="note">修复会把中转动作插入编排格之间（格数与总拍数随之增加，禁用格保留原位）；默认示例编排 9 边（含闭环）现算全 PASS，无需修复；改编排后若出现 REVIEW 边，可用此按钮插入中转。在拍摄台改编排或变灰禁用格后，回到本台会自动按新序列重扫。</span>
+    </div>
+    <p class="note" id="trRepairResult" role="status" style="margin:10px 0 0"></p>
+    <p class="pfd-status" id="trMatrixStatus" role="status" style="font-size:14px;margin:10px 0 0"></p>
+    <ul class="tr-list" id="trMatrixList"></ul>
+  </div>
+        </section>
+
+  <section class="tab-panel" data-panel="lyric" hidden>
+  <div class="sec-head" id="lyric" style="margin-top:26px">
+    <h2>歌词语义编排</h2>
+    <span class="vpill pass" style="font-size:13px">11 条关键词词表 · 内置 32 拍 @120 BPM 示例</span>
+  </div>
+    <div class="ly-grid">
+    <div class="panel">
+      <h2>关键词 → 手势词表（11 条）</h2>
+      <div class="ly-lex" id="lyLex"></div>
+      <div class="seq-lab">歌词词 + 拍点（一行一个，格式「词 拍」；也可写 词@拍）</div>
+      <textarea class="ly-input" id="lyInput" aria-label="歌词词与拍点，一行一个，格式：词 空格 拍点" spellcheck="false">星光 2
+落进 3
+你的眼 4
+我爱你 8
+飞过 12
+风里 14
+梦里 16
+笑 18
+牵手 20
+吻 22
+心 24
+永远 26
+爱你 28
+光 30</textarea>
+      <div class="ly-num">
+        <label>BPM <input type="number" id="lyBpm" value="120" min="40" max="240" step="1" aria-label="每分钟拍数"></label>
+        <label>总拍数 <input type="number" id="lyTotal" value="32" min="4" max="128" step="1" aria-label="总拍数"></label>
+        <span>种子 42（同输入同填充）</span>
+      </div>
+      <div class="pfd-controls">
+        <button id="lyGen" class="primary">生成时间轴</button>
+        <button id="lyExample">内置 32 拍示例</button>
+        <button id="lyConflict">冲突示例（同拍/重叠/合并/晚到）</button>
+      </div>
+      <p class="pfd-status" id="lyStatus" role="status" style="font-size:13.5px;margin:10px 0 0">调度中…</p>
+    </div>
+    <figure class="sc-fig">
+      <canvas id="lyFront" width="520" height="520" aria-label="歌词语义编排白模正面"></canvas>
+      <figcaption><b id="lyBeat">第 8.00 / 32 拍 · 120 BPM</b><span id="lyHands">我爱你 → 双手比心落点</span></figcaption>
+    </figure>
+  </div>
+  <div class="pfd-controls">
+    <button id="lyPlay" class="primary">▶ 播放语义编排</button>
+    <button id="lyRestart">↺ 回到第 0 拍</button>
+    <span class="note" id="lyNow">落点标记：实心竖线 = 关键词拍（手势到位时刻），浅色条 = 出发→保持窗口。</span>
+  </div>
+  <div class="pfd-2col">
+    <div class="panel">
+      <h2>语义落点时间轴</h2>
+      <div class="ly-tl" id="lyTimeline"></div>
+      <p class="note" id="lyNotes" style="margin:10px 0 0"></p>
+    </div>
+    <div class="panel">
+      <h2>九门禁现算（真网格 measure）</h2>
+      <ul class="gate-list" id="lyGates"><li>预检与采样计算中…</li></ul>
+      <p class="note" style="margin:10px 0 0">口径与离线轮一致：30fps 采样双手、逐指错峰真实路径、限位表同手语台。离线验收数（比心以五-聚代理只验时序的采样）：minPair 9.34mm、峰值角速 620°/s、限位 0、九门禁全 PASS。本页比心换回双手事件本体后现算，数值以本区为准；其余分台不动，拍摄台审计汇总以审计面板现算为准（掌根开花已正面重构）。过渡段穿模/限位全量扫描在「过渡扫描台」：当前编排相邻对现算 + 离线全矩阵摘要。</p>
+    </div>
+  </div>
+  </section>
+
+  <section class="tab-panel" data-panel="studio">
+  <div class="sec-head" id="whitemodel" style="margin-top:26px">
+    <h2>全身白模 · 运镜拍摄台</h2>
+    <span class="vpill pass" style="font-size:13px">拖画面转机位 · 点手势/编排格播放</span>
+  </div>
+    <div class="wm-grid">
+    <div class="wm-card">
+      <div class="wm-toolbar">
+        <div class="wm-seg" id="wmModes" role="tablist" aria-label="通道">
+          <button data-key="clay" class="active">白模</button>
+          <button data-key="depth">灰度深度</button>
+          <button data-key="heat">彩色深度</button>
+          <button data-key="mask">手部蒙版</button>
+        </div>
+        <div class="wm-seg wm-angles" id="wmAngles" aria-label="机位">
+          <button data-key="0" class="active">正面</button>
+          <button data-key="45">45°</button>
+          <button data-key="90">侧面</button>
+          <button data-key="180">背面</button>
+        </div>
+      </div>
+      <div class="wm-stage" id="wmStage">
+        <canvas id="wmScreen" width="900" height="900" aria-label="三维白模，拖动旋转视角"></canvas>
+        <div class="wm-corner"><span id="wmMarker" class="mono">01 / 09</span><strong id="wmTitle">交叠开花</strong></div>
+        <div class="wm-guides" id="wmGuides"></div>
+        <div class="wm-cam">
+          <button id="wmNear" title="拉近查看双手">拉近看手</button>
+          <button id="wmHome" title="恢复默认视角">复位</button>
+        </div>
+      </div>
+      <div class="fem-row">
+        <label for="femRange">女性化轮廓<span>胸 / 腰 / 臀 · 0–150%</span></label>
+        <input type="range" id="femRange" min="0" max="150" step="1" value="100" aria-label="女性化轮廓（胸/腰/臀），0到150%">
+        <b id="femVal">100%</b>
+      </div>
+      <div class="fem-row">
+        <label for="legRange">腿部纤细度<span>大腿/小腿横向 · 默认 40%</span></label>
+        <input type="range" id="legRange" min="0" max="150" step="1" value="40" aria-label="腿部纤细度（大腿小腿横向宽度），0到150%，默认40%细腿保留前后厚度">
+        <b id="legVal">40%</b>
+      </div>
+      <div class="fem-row">
+        <label for="hipRange">胯宽 / 站距<span>收胯并拢 · 默认 45%</span></label>
+        <input type="range" id="hipRange" min="0" max="150" step="1" value="45" aria-label="胯宽与站距收窄，0到150%，默认45%，0%为原宽站">
+        <b id="hipVal">45%</b>
+      </div>
+      <div class="bloom-ctl" id="bloomCtl">
+        <h3>开花波浪 · 手臂位置<span>千手观音式逐指传递；手臂左右/高度/距身体作用于当前动作生成新花色，接触距保持</span></h3>
+        <div class="bloom-grid">
+          <div class="bloom-axis">波浪轴</div>
+          <label>波浪速度<input type="range" id="bcWaveSpeed" min="30" max="150" step="5" value="70" aria-label="开花波浪速度"><b id="bcWaveSpeedVal">0.70/拍</b></label>
+          <label>相位差<input type="range" id="bcPhaseStep" min="0" max="5" step="0.25" value="2.25" aria-label="逐指相位差（帧）"><b id="bcPhaseStepVal">2.25帧</b></label>
+          <label>波浪幅度<input type="range" id="bcWaveAmp" min="0" max="30" step="1" value="14" aria-label="开花波浪幅度"><b id="bcWaveAmpVal">14%</b></label>
+          <label>展开幅度<input type="range" id="bcExpand" min="60" max="130" step="5" value="100" aria-label="开花展开幅度"><b id="bcExpandVal">100%</b></label>
+          <div class="bloom-axis">时序轴</div>
+          <label>盛开保持<input type="range" id="bcHold" min="60" max="150" step="5" value="115" aria-label="盛开保持（拍）"><b id="bcHoldVal">1.15拍</b></label>
+          <label>双手时差<input type="range" id="bcHandLag" min="0" max="10" step="0.5" value="5" aria-label="双手时序差（帧）"><b id="bcHandLagVal">5帧</b></label>
+          <div class="bloom-axis">展开轴 · 双腕接触交叠旋转（交叠开花）</div>
+          <label>交叠旋转幅度<input type="range" id="bcRotSpeed" min="50" max="115" step="5" value="100" aria-label="交叠开花双腕接触同步交叠旋转幅度（默认100%）"><b id="bcRotSpeedVal">100%</b></label>
+          <label>叠腕分层<input type="range" id="bcRootGap" min="14" max="28" step="1" value="22" aria-label="交叠开花双腕前后叠层半距（毫米，默认22，皮肤接触）"><b id="bcRootGapVal">22mm</b></label>
+          <label>律动时长<input type="range" id="bcDur" min="5" max="50" step="1" value="30" aria-label="交叠开花律动时长（0.5到5秒，逐指时序等比缩放保错峰比例，拍数0.5拍量化卡拍点）"><b id="bcDurVal">3.0s·6拍</b></label>
+          <div class="bloom-axis">手臂位置轴</div>
+          <label>手臂左右<input type="range" id="bcArmX" min="-100" max="100" step="5" value="0" aria-label="手臂左右偏移（毫米，作用于当前动作）"><b id="bcArmXVal">0mm</b></label>
+          <label>手臂高度<input type="range" id="bcArmY" min="-100" max="100" step="5" value="0" aria-label="手臂高度偏移（毫米）"><b id="bcArmYVal">0mm</b></label>
+          <label>距身体<input type="range" id="bcArmZ" min="-50" max="150" step="5" value="0" aria-label="手距身体距离偏移（毫米）"><b id="bcArmZVal">0mm</b></label>
+        </div>
+        <div class="preset-row">
+          <input id="presetName" type="text" placeholder="新动作名（如：开花·慢波浪左移）" aria-label="预设新动作名称">
+          <button id="presetSave">保存为新动作</button>
+          <button id="presetExport">导出预设 JSON</button>
+        </div>
+      </div>
+      <div class="studio" id="studioBar">
+        <div class="st-row"><span class="st-lab">景别</span><div class="st-seg" id="stShot">
+          <button data-v="full" class="on">全身</button><button data-v="seven">七分</button>
+          <button data-v="half">半身</button><button data-v="hands">手部特写</button></div>
+          <span class="st-lab" style="width:auto;margin-left:8px">俯仰</span><div class="st-seg" id="stElev">
+          <button data-v="-26">俯拍</button><button data-v="0" class="on">平视</button><button data-v="20">仰拍</button></div></div>
+        <div class="st-row"><span class="st-lab">运镜</span><div class="st-seg" id="stTrack">
+          <button data-v="still" class="on">静止</button><button data-v="arc">弧线摆动</button>
+          <button data-v="orbit180">环绕 180°</button><button data-v="orbit360">环绕 360°</button>
+          <button data-v="push">推近</button><button data-v="pull">拉远</button>
+          <button data-v="crane">升降</button><button data-v="truck">横移</button>
+          <button data-v="handheld">手持</button></div></div>
+        <div class="st-row"><span class="st-lab">画幅</span><div class="st-seg" id="stAspect">
+          <button data-v="9:16" data-ar="0.5625">9:16</button><button data-v="4:5" data-ar="0.8" class="on">4:5</button>
+          <button data-v="1:1" data-ar="1">1:1</button><button data-v="16:9" data-ar="1.7778">16:9</button></div>
+          <span class="st-lab" style="width:auto;margin-left:8px">焦距</span><div class="st-seg" id="stFocal">
+          <button data-v="24">广角 24</button><button data-v="48" class="on">标准 48</button><button data-v="85">长焦 85</button></div>
+          <div class="st-seg"><button id="stGuides">参考线</button></div></div>
+        <div class="st-row"><span class="st-lab">身体</span><div class="st-seg" id="stPose">
+          <button data-v="girlRef" class="on">净身立姿</button><button data-v="girl">少女基准</button><button data-v="auto">自动律动</button><button data-v="stand">站定</button>
+          <button data-v="hipL">左顶胯</button><button data-v="hipR">右顶胯</button>
+          <button data-v="arch">后仰</button><button data-v="squat">屈膝</button>
+          <button data-v="turn">扭身回眸</button><button data-v="look">侧脸回眸</button></div></div>
+        <div class="st-sliders" id="stSliders"></div>
+        <div class="st-row"><span class="st-lab">画质</span><div class="st-seg" id="stQuality">
+          <button data-v="smooth">流畅</button><button data-v="balanced">均衡</button>
+          <button data-v="high">高清</button><button data-v="ultra">极致</button></div>
+          <span class="dim" style="font-size:12px">细分曲面+平滑法线+超采样；手机默认流畅、桌面默认均衡，可手动调高</span></div>
+        <div class="st-row"><span class="st-lab">拍摄</span><div class="st-seg">
+          <button id="stRecord" class="rec">● 录一圈视频</button>
+          <button id="stSnap">截图 PNG</button>
+          <button id="stAngles">四机位同步</button>
+          <button id="stSheet">拍摄单 JSON</button></div></div>
+        <p class="st-read" id="stRead">机位参数现算显示在这里。</p>
+      </div>
+      <div class="angles-strip" id="anglesStrip">
+        <figure><canvas width="270" height="338"></canvas><figcaption>机位 A · 正面 0°</figcaption></figure>
+        <figure><canvas width="270" height="338"></canvas><figcaption>机位 B · 45°</figcaption></figure>
+        <figure><canvas width="270" height="338"></canvas><figcaption>机位 C · 侧面 90°</figcaption></figure>
+        <figure><canvas width="270" height="338"></canvas><figcaption>机位 D · 背面 180°</figcaption></figure>
+      </div>
+      <div class="wm-metric">
+        <span id="wmStatus">正在计算手部姿态</span>
+        <span id="wmTip">拖动画面旋转视角</span>
+        <span class="mono" id="wmReadout"></span>
+      </div>
+    </div>
+    <div class="wm-card wm-aside">
+      <div style="display:flex;align-items:center;gap:10px">
+        <h2 style="margin:0">手势库</h2>
+        <span class="wm-pill" id="wmSelected" style="margin-left:auto">编辑第 1 格</span>
+      </div>
+      <p class="dim">点手势放入当前编排格；权重 0 只预览。</p>
+      <div id="wmShelf"></div>
+      <div class="wm-params">
+        <label>速度 BPM<input type="number" id="wmBpm" value="120" min="60" max="200" step="0.5"></label>
+        <label>种子<input type="number" id="wmSeed" value="7" min="0" max="9999999"></label>
+      </div>
+      <div class="wm-row">
+        <button class="wm-btn" id="wmReset">恢复示例</button>
+        <button class="wm-btn primary" id="wmShuffle">按权重门禁编舞</button>
+      </div>
+      <div id="wmNote" role="status"></div>
+    </div>
+  </div>
+      <div class="wm-card wm-timeline">
+    <div class="wm-tools">
+      <button id="wmPlay">▶ 播放白模</button>
+      <button id="wmAltMode" class="wm-btn" aria-pressed="false" title="非接触段左右错半拍，接触段自动联动">双手关系：同步</button>
+      <span id="wmClock" class="mono">00.00 / 10.00 s</span>
+      <input type="range" min="0" max="8000" value="0" id="wmProgress" aria-label="白模时间轴">
+    </div>
+    <div id="wmSlots"></div>
+    <div class="wm-slot-tools"><span class="hint">点格子变灰＝这一格不播放，再点恢复；只留一格亮着，就单独循环看这一格。</span><button id="wmAllOn" hidden>全部启用</button></div>
+    <p id="wmBeatRead" role="status">事件对齐读数现算中…</p>
+    <details class="wm-beat-details"><summary>事件对齐表（每格拍点标记：长刻=重拍，实心点=峰值，空心点=起始/落点）</summary>
+      <table><tbody id="wmBeatTable"></tbody></table>
+    </details>
+  </div>
+  <div class="wm-card audit-card" id="auditCard">
+    <div class="audit-head">
+      <h3>动作审计</h3>
+      <span class="vpill review" id="auditSummary">审计待运行</span>
+    </div>
+    <p class="audit-note" style="margin:6px 0 0">拇指关节核查（2027-01-02）：骨骼不缺——掌骨/近节/远节三节齐全（CMC/MCP/IP，节长 24.6/28.6/22.7mm）。猫爪半抓侧面拇指向下垂、不往四指弯，根因是拇指与四指共用同一屈曲公式：屈曲只朝掌心法向累加，累计过大就转而指向手腕，缺了横向扣向四指的平面。已改独立拇指链：CMC 桡侧外展 + 掌侧外展定掌骨方向，绕掌骨长轴旋前带动屈曲平面，MCP/IP 单轴弯向四指。握拳链参数 桡54/掌21/旋20/MCP27/IP61（托腮/指天/摇滚同模板），猫爪半抓 54/0/31/38/38，指尖升到食指侧贴向四指；其余动作旧参数等价换算进同一链，过渡分离弧同步翻译（方位绕行→桡侧绕行、屈曲抬离→掌侧抬离），端点不变。其后掌心相对+肘摆角轮（2027-01-02）：交叠开花双掌朝前经用户截图纠正为掌心相对（掌法线点积约 -0.95，双腕贴触为轴逐指开合同步交叠旋转不变，肘摆角重扫 [28,38]、出/入分离弧加大）；新指天肘摆角 70 致双肘抬过肩线改 0（上臂抬角 -42°），手形对原视频重定为双手肩侧食指直上、拇指内指 L 形；双拳相对左臂 70 降 20、框架比心 45 降 20；自动修复加约束上臂抬角不超 -20°（抬臂动作豁免）。本轮实测：批量审计 29 PASS / 0 REVIEW（穿模 0），全矩阵过渡 1/64 密帧 812/812 PASS（穿透/三角全零）；左右错半拍已接入播放（播放栏「双手关系」切换，默认同步）：非接触子集 16 动作 240 边 1/64 密帧全量实测 PASS 239/240，唯一 REVIEW 为托腮→指天（右中指远节对头窄窗尖峰 pen14.87）已排除出门禁掩码、该边回退联动；接触类恒走接触联动、不走错半拍。</p>
+        <details class="panel-intro"><summary>审计明细（交叠/猫爪密帧）</summary><ul class="gate-list" id="spinVerify"><li>审计开始后这里显示交叠开花交叠检查 + 侧面剖面 + 猫爪式密帧复验明细。</li></ul></details>
+    <div class="audit-btns">
+      <button id="auditAllBtn" class="primary">批量扫全部动作</button>
+      <button id="auditOneBtn">只扫当前格动作</button>
+      <button id="solveBtn">自动逼近当前格（参数搜索）</button>
+      <button id="solveApplyBtn" disabled>应用求解参数</button>
+      <button id="auditExportBtn">导出审计 JSON</button>
+    </div>
+    <p class="audit-note" id="auditStatus" role="status">审计不在打开页面时自动跑，以免卡播放；滚到这里会自动开始，或点「批量扫全部动作」立即扫（分片计算）。</p>
+    <div id="auditRows" aria-label="全部动作审计结果"></div>
+    <div id="solveOut"></div>
+  </div>
+
+  </section>
+
+  <section class="tab-panel" data-panel="fine" hidden>
+  <div class="sec-head" id="fine" style="margin-top:26px">
+    <h2>细颗粒动作流</h2>
+    <span class="vpill pass" style="font-size:13px" id="fineVerdict">细颗粒验收计算中…</span>
+  </div>
+    <div class="stats">
+    <div class="stat"><div class="n">85<small>%</small></div><div class="t">过渡时长占比（默认）<br>保持只剩 0.3 拍 = 0.15s 且带漂移</div></div>
+    <div class="stat"><div class="n">11<small> 帧</small></div><div class="t">开合事件时长（240 中位）<br>手指在落点前 11 帧窗口内变形</div></div>
+    <div class="stat"><div class="n">3<small> 帧</small></div><div class="t">逐指总散布（随机加权指序）<br>拇指合拢再 +3 帧独立相位</div></div>
+    <div class="stat"><div class="n">2<small> 帧 · 0.88</small></div><div class="t">双手相位差 · 幅度比<br>右手滞后、中间态幅度收 12%</div></div>
+  </div>
+  <div class="fine-grid">
+    <div class="panel">
+      <h2>轨迹原子：逐指弯曲曲线（非定格）</h2>
+      <p class="note" style="margin:6px 0 10px">选一格过渡，看五指弯曲曲线怎么错峰变形、腕速怎么缓入缓出。曲线与拍摄台播放同一套轨迹函数现算；竖线为保持/过渡分界与手指事件窗起点。</p>
+      <div class="pfd-controls" style="margin-top:0">
+        <label style="font-size:13.5px;color:var(--sub)">过渡 <select id="fineTrans" aria-label="选择过渡格"></select></label>
+        <button id="fineExport" class="primary">导出轨迹原子 JSON</button>
+      </div>
+      <canvas class="fine-chart" id="fineChart" width="860" height="430" aria-label="逐指弯曲曲线与腕速曲线"></canvas>
+      <div class="fine-legend" id="fineLegend"></div>
+      <p class="note" id="fineTransRead" role="status" style="margin:10px 0 0"></p>
+    </div>
+    <div class="panel">
+      <h2>细颗粒验收（现算，不过判粗颗粒）</h2>
+      <ul class="gate-list" id="fineGates"><li>计算中…</li></ul>
+      <p class="note" style="margin:10px 0 0">口径：编排层解析采样（与播放同一 blend/延迟函数），腕速 ‰按胸前画幅宽 720mm 换算，身体律动另加运动故为下限；门禁按 240 量化建议——保持段腕速中位 &lt;3‰、逐指散布为 0 的事件 &gt;50%、过渡占比 &lt;60%、双手完全镜像，任一命中判粗颗粒。穿透/接触/限位等原审计门禁在拍摄台审计面板照旧现算，阈值未动。</p>
+      <h2 style="margin-top:16px">参数（240 默认值，可调）</h2>
+      <div class="fine-sliders" id="fineSliders"></div>
+      <p class="note" style="margin:10px 0 0">拖动即作用于拍摄台播放与本台验收。把过渡占比拉到 60% 以下或散布/相位差拉到 0，验收会判粗颗粒——那就是旧版的手感。</p>
+    </div>
+  </div>
+    </section>
+  <section class="tab-panel" data-panel="fullbody" hidden>
+  <div class="sec-head" id="fullbody" style="margin-top:30px">
+    <h2>全身控制</h2>
+    <span class="vpill pass" style="font-size:13px">吸收 Claude dancer-rig + finger-seq · 五官默认关</span>
+  </div>
+    <div class="fb-grid">
+    <div class="fb-stage">
+      <canvas id="fbCanvas" width="720" height="846" aria-label="全身白模人偶，拖动旋转视角"></canvas>
+      <div class="fb-corner"><span class="mono" id="fbBeatLabel">全身层 · 待播放</span><strong id="fbPoseLabel">站定</strong></div>
+      <div class="fb-cam">
+        <button data-fbview="0" class="on">正面</button>
+        <button data-fbview="45">45°</button>
+        <button data-fbview="90">侧面</button>
+      </div>
+    </div>
+    <div class="fb-panel">
+      <h3>编舞播放</h3>
+      <div class="fb-btns">
+        <button id="fbPlay" class="primary">▶ 播放全身编舞</button>
+        <button id="fbSeed">换一套（种子 +1）</button>
+        <button id="fbFace">五官：关（生成适配）</button>
+      </div>
+      <div class="fb-sliders" style="margin-top:10px">
+        <label><span>速度 <b id="fbBpmVal">112 BPM</b></span><input type="range" id="fbBpm" min="80" max="140" step="1" value="112"></label>
+        <label><span>逐指错峰 <b id="fbStaggerVal">50%</b></span><input type="range" id="fbStagger" min="0" max="80" step="5" value="50"></label>
+      </div>
+      <h3>身体姿势（锁定后滑杆微调）</h3>
+      <div class="fb-btns" id="fbBodyBtns"></div>
+      <h3>头 · 三轴（不锁五官）</h3>
+      <div class="fb-sliders" id="fbHeadSliders"></div>
+      <h3>身 · 脊柱与胯</h3>
+      <div class="fb-sliders" id="fbTorsoSliders"></div>
+      <h3>腿 · 站直膝弯与节奏</h3>
+      <div class="fb-sliders" id="fbLegSliders"></div>
+      <div class="fb-sliders" style="margin-top:6px">
+        <label><span>腿节奏幅度 <b id="fbLegAmpVal">100%</b></span><input type="range" id="fbLegAmp" min="0" max="150" step="5" value="100"></label>
+        <label><span>腿交替频率 <b id="fbLegRateVal">每拍</b></span><input type="range" id="fbLegRate" min="50" max="200" step="50" value="100"></label>
+      </div>
+      <h3>手臂 / 手形（左右独立轨道）</h3>
+      <div class="fb-selects">
+        <label>左臂<select id="fbArmL"></select></label>
+        <label>右臂<select id="fbArmR"></select></label>
+        <label>左手形<select id="fbHandL"></select></label>
+        <label>右手形<select id="fbHandR"></select></label>
+        <label>逐指起动顺序<select id="fbOrder">
+          <option value="together">五指同步</option>
+          <option value="indexFirst" selected>食指先行</option>
+          <option value="pinkyFirst">小指先行</option>
+          <option value="thumbFirst">拇指先行</option>
+          <option value="centerOut">中指出发</option>
+          <option value="outsideIn">外侧先行</option>
+        </select></label>
+        <label>展开相位<select id="fbSpread">
+          <option value="sync" selected>展开与弯曲同步</option>
+          <option value="first">先张开再伸直</option>
+          <option value="last">先收拢再并指</option>
+        </select></label>
+      </div>
+      <div class="fb-sliders" style="margin-top:10px">
+        <label><span>无名指腱联动 <b id="fbCoupleVal">0.12</b></span><input type="range" id="fbCouple" min="0" max="40" step="2" value="12"></label>
+        <label><span>手形过渡 <b>0.6 拍</b></span><input type="range" id="fbTravel" min="30" max="100" step="5" value="60"></label>
+      </div>
+      <div class="fb-read" id="fbRead">头朝向、髋高、膝弯角现算显示在这里。五官关时只画头轮廓与朝向刻度——表情交给视频生成按角色图适配，不在白模里硬掰眉眼。</div>
+    </div>
+  </div>
+  <div class="fb-3col">
+    <div class="layer">
+      <div class="badge pass">头 · 只锁朝向</div>
+      <div class="big">yaw / pitch / tilt</div>
+      <p>侧脸回眸（yaw −49°）、后仰抬头、顶胯歪头都只写三轴角度加颈部承接（颈分担约四成、头分担六成，避免断颈感）。</p>
+    </div>
+    <div class="layer">
+      <div class="badge pass">身 · 脊柱分配</div>
+      <div class="big">arch / chest / roll / twist / sway</div>
+      <p>后仰由髋、腰、胸三段分担（15% / 55% / 35%）并髋部前移配重，重心不跑出双脚；挺胸单独加胸段弯曲与胸廓膨胀；顶胯 = 胯横移 + 骨盆侧倾 + 躯干反向补偿 + 头歪。</p>
+    </div>
+    <div class="layer">
+      <div class="badge pass">腿 · 脚钉地、膝 IK</div>
+      <div class="big">站直 · 膝弯摇晃 / 腿节奏轨道</div>
+      <p>双脚掌钉地同一姿势、不迈步不抬脚；左右摇晃由膝盖交替屈伸实现——承重腿伸直、另一腿微屈，骨盆随之横移加微倾，过中位双膝软屈下沉。</p>
+    </div>
+  </div>
+  
+  </section>
+  <section class="tab-panel" data-panel="pfd" hidden>
+  <div class="sec-head" id="pfd" style="margin-top:30px">
+    <h2>比心校准</h2>
+    <span class="vpill pass" style="font-size:13px">新增入库 · 原「新比心」保留不覆盖</span>
+  </div>
+    <div class="pfd-grid">
+    <figure class="sc-fig">
+      <img loading="lazy" decoding="async" src="assets/v1-0656.jpg" alt="参考图：双手手背朝镜头，食指在上相触成心顶，中指斜向下相触成心尖，拇指在心孔两侧">
+      <figcaption><b>参考图 · v1 f656</b>先看结构再看角度：上弧的指节走向与下尖的斜线是两对不同的手指；心形内部有双峰、中央凹陷、心孔和下尖。遮挡处（拇指根部）标为推断，不当实测。</figcaption>
+    </figure>
+    <figure class="sc-fig">
+      <canvas id="pfdFront" width="520" height="520" aria-label="GPT手背比心正面白模"></canvas>
+      <figcaption><b>白模 · 正面</b><span id="pfdPhaseF">比心保持</span>。只看剪影也要读得出双峰、心孔与下尖。</figcaption>
+    </figure>
+    <figure class="sc-fig">
+      <canvas id="pfd45" width="520" height="520" aria-label="GPT手背比心45度白模"></canvas>
+      <figcaption><b>白模 · 45°</b>正面看着相触的指尖，侧过来查深度：两对接触是否真贴合、有没有借位穿掌。</figcaption>
+    </figure>
+  </div>
+  <div class="panel" style="margin-top:14px">
+    <div class="pfd-controls" style="margin-top:0">
+      <button data-beat="0" class="pfd-pose on">① 比心</button>
+      <button data-beat="1.5" class="pfd-pose">② 松食指·留中指支点</button>
+      <button data-beat="3" class="pfd-pose">③ 翻掌双 V</button>
+      <button data-beat="4.5" class="pfd-pose">④ 双 V 重音</button>
+      <button id="pfdPlay" class="primary">▶ 播放 8 拍续接</button>
+      <input type="range" id="pfdBeat" min="0" max="800" value="0" aria-label="续接动作时间轴（拍）">
+      <span id="pfdClock" class="mono">第 0.00 / 8 拍 · 100 BPM</span>
+    </div>
+    <p class="note" style="margin:10px 0 0">节拍图：0–1 拍比心保持 → 1–1.5 拍食指先松、中指支点不放 → 1.5–3 拍腕沿弧线外展翻掌（掌向转约 143°，给足 1.5 拍不抢）→ 3–4 拍双 V 落定 → 4.5 拍重音外推 → 5–6.5 拍收回、6.5 拍中指重新相触作支点 → 7–8 拍回到比心。五指错峰（lead，拇/食/中/无名/小）：去程 −0.01 / +0.04 / +0.02 / +0.09 / +0.12，小指先动、食指后松，需要同时相触的中指统一落点；腕弧外展 63mm、上抬 25mm、前送 42mm。</p>
+  </div>
+
+  <div class="pfd-2col">
+        <div class="panel">
+      <h2>数值验收：本页实测</h2>
+      <p class="pfd-status" id="pfdStatus">正在渲染并实测…</p>
+      <ul class="gate-list" id="pfdGates"></ul>
+      <p class="note" style="margin:10px 0 0">GPT 抽样证据（其 FD1 骨架口径）：144 帧采样、比心保持 37 帧心形闭合 37/37、中指支点最大漂移 0.59mm、最大单帧转角 13.91°、对 14 个人工锚点加权 RMS 7.43px；未做全身连续自碰撞验证。上面是本页白模网格的现算值，两套口径分开看。未过门禁的动作只标待验证、不进编排。</p>
+    </div>
+  </div>
+
+  <div class="pfd-2col">
+    <div class="panel">
+      <h2>关节参数与限位（度）</h2>
+      <p class="note" style="margin:0">每行：展开角 / 根节 / 中节 / 末节屈曲增量，正屈曲指向掌心；拇指为扇向 / 根部倾角 / MCP / IP。腕位（演员左手，mm）[114.5, 332.0, 202.8]，右手镜像。</p>
+      <table>
+        <thead><tr><th>手指</th><th>比心参数</th><th>限位（展开·根·中·末）</th><th>判定</th></tr></thead>
+        <tbody id="pfdParams"></tbody>
+      </table>
+    </div>
+      </div>
+
+    </section>
+
+  <section class="tab-panel" data-panel="sign" hidden>
+  <div class="sec-head" id="sign102" style="margin-top:30px">
+    <h2>手语 102</h2>
+    <span class="vpill review" style="font-size:13px" id="signSummary">批量验收计算中…</span>
+  </div>
+    <div class="pfd-grid">
+    <div class="panel" style="padding:14px">
+      <div class="filters" id="signFilters" style="margin:0 0 10px;flex-wrap:wrap">
+        <button data-f="all" class="on">全部 102</button>
+        <button data-f="0">61 基本</button>
+        <button data-f="1">字母 30</button>
+        <button data-f="2">数字 11</button>
+        <button data-f="contact">接触类</button>
+        <button data-f="w0">待校准 w=0</button>
+      </div>
+      <div class="sign-grid" id="signGrid" aria-label="手语102手形列表"></div>
+    </div>
+    <figure class="sc-fig">
+      <canvas id="signFront" width="520" height="520" aria-label="手语手形正面白模"></canvas>
+      <figcaption><b id="signNameF">—</b><span id="signMetaF">正面：看选中指轮廓与未选中指是否收拢。</span></figcaption>
+    </figure>
+    <figure class="sc-fig">
+      <canvas id="sign45" width="520" height="520" aria-label="手语手形45度白模"></canvas>
+      <figcaption><b>45° 复核</b>接触类看指尖是真贴合还是借位；掌向 d/p 异常的在这里露馅。</figcaption>
+    </figure>
+  </div>
+  <div class="pfd-2col">
+    <div class="panel">
+      <h2>当前手形门禁（现算）</h2>
+      <p class="pfd-status" id="signStatus">—</p>
+      <ul class="gate-list" id="signGates"></ul>
+      <p class="note" style="margin:10px 0 0">接触类逐对最大值 ≤20mm 过门禁；w=0 专名（来源=脑补）只预览，待目检语义再升权重。</p>
+    </div>
+    <div class="panel">
+      <h2>102 条批量验收</h2>
+      <ul class="gate-list" id="signBatch"><li>正在逐条摆上网格测量…</li></ul>
+      <div class="pfd-controls">
+        <button id="signRerun" class="primary">↻ 重新跑批量验收</button>
+        <button id="signExport">导出验收结果 JSON</button>
+      </div>
+      <p class="note" style="margin:10px 0 0">汇总 89 PASS / 4 REVIEW / 9 待校准；9 条专名已脑补复刻写入（来源=脑补、非实测），点上方手形目检。</p>
+    </div>
+  </div>
+  <div class="pfd-2col">
+    <div class="panel">
+      <h2>左右独立轨道台（双轨格式 v1）</h2>
+      <p class="note" style="margin:0 0 8px">每手独立事件列 {beat, shape, trans拍, fingerDelay[拇,食,中,环,小,cupping]拍偏移, wrist[x外展,y,z]}；腕位由编排层给（手形库 pos 全为 [0.18,1.25,0.3] 同一值，不能当腕轨）。关系模式：mirror 镜像同拍 / alternate 交替错半拍 / lead-support 主辅（辅手接触保持、主手换形，后半换边）/ contact-release 接触逐对松开。逐对松开延迟 [T0.5, I0.375, M0.25, R0.125, P0, cupping0.25] 拍、单指过渡 0.5 拍（小指先松、拇指最后）；合拢延迟 [T0, I0.125, M0.25, R0.375, P0.5, cupping0.25]（拇指先对掌定位）。三条 8 拍序列 120 BPM 可播放。</p>
+      <div class="pfd-controls" id="dualModes">
+        <button data-dual="mirror" class="primary">mirror 镜像</button>
+        <button data-dual="alternate">alternate 交替</button>
+        <button data-dual="leadSupport">lead-support 主辅</button>
+        <button data-dual="contactRelease">contact-release 逐对松开</button>
+        <button id="dualPlay">▶ 播放双轨</button>
+      </div>
+      <p class="pfd-status" id="dualStatus">mirror：双手 五-聚→五-开(逐对松开)→兰花指→五-开→五-聚(拇指先合拢)</p>
+      <ul class="gate-list">
+        <li><span class="dot ok"></span>本轮验收（30fps 采样 · 真网格 measure · BPM 100/120/140）全门禁 PASS<span class="val">限位 0 越界 · 镜像逐对差 0.00mm</span></li>
+        <li><span class="dot ok"></span>接触保持段逐对最大（≤20 门禁，双手一致）<span class="val">14.36mm</span></li>
+        <li><span class="dot ok"></span>峰值单关节角速 @120 mirror/alternate/leadSupport（@140 最高 319）<span class="val">240 / 273 / 239 °/s · 逐帧跳变最大 9.1°</span></li>
+        <li><span class="dot ok"></span>双腕最小距 · 腕速峰值<span class="val">0.32–0.40m · 0.57–0.81m/s</span></li>
+        <li><span class="dot ok"></span>逐对松开越 20mm 时刻 TP&lt;TR&lt;TM&lt;TI，最小相邻间隔 0.067 拍（同时松开对照 0.017 拍的约 4 倍）；松开段最小指尖对 8.84mm 无互穿，cupping 单调下降<span class="val">0.167 / 0.283 / 0.350 / 0.483 拍</span></li>
+        <li><span class="dot warn"></span>代价：逐对松开峰值关节角速 480°/s 高于同时松开 240°/s（单指过渡压缩到 0.5 拍换可读顺序），仍在 900 门禁内；延迟步长须 ≥1/8 拍顺序才稳，1/16 时过渡 ≥0.625 拍即乱<span class="val">480 / 240 °/s</span></li>
+        <li><span class="dot warn"></span>240 视频开合序频次统计已完成，provisional 权重已换成实测权重（见下方逐指开合顺序库）；下一轮方向：歌词语义编排（关键词→手势落点提前半拍，需示例歌词时间轴）；9 个待校准专名仍等参考图。生视频未派单（须用户点头）<span class="val">待定</span></li>
+      </ul>
+      <h3 style="margin:20px 0 4px">逐指开合顺序库 <span class="wm-new">新增</span></h3>
+      <p class="note" style="margin:0">finger-seq-v2：8 种开合序 × 5 类过渡，delayBeats = rank × 步长，单指过渡 trans 0.5 拍，120 BPM。权重已换成 <b>240 视频实测频次</b>（237/240 视频、3355 个开合事件，全事件分布 + Laplace 平滑，分开/合两组，按钮上标 开w/合w，状态行按当前过渡方向取对应权重）：sync 五指同步最常见（开 0.399 / 合 0.338；跨度 ≤2 帧 @30fps 的事件占 36.1%，跨度中位 3.82 帧）；完整顺序信号弱（真实 corr≥0.7 为 65.1% vs 空模型 60.8%），所以<b>默认小错峰 1/16–1/8 拍、不要默认大波浪</b>，顺序选择除接触力学外多为审美。首指边际：食指最常先动（开 30.2% / 合 28.5%），合拢时小指先行 27.4%。播放走右侧同一双轨画布（4 拍循环：保持→按序过渡→保持→同序回程），双手同序或左右错半拍沿用双轨逻辑。先张后伸不采用（minPair 变化 −0.02~−0.09mm，白占 0.125 拍窗）。</p>
+      <div class="seq-lab">过渡（点选自动带推荐序 ★）</div>
+      <div class="fb-btns" id="seqTrans"></div>
+      <div class="seq-lab">开合序（rank 按 拇/食/中/环/小）</div>
+      <div class="fb-btns" id="seqOrders"></div>
+      <div class="seq-lab">步长 · 双手关系</div>
+      <div class="fb-btns" id="seqSteps"></div>
+      <div class="pfd-controls">
+        <button id="seqPlay" class="primary">▶ 播放顺序</button>
+        <span class="pfd-status" id="seqStatus" style="font-size:13.5px"></span>
+      </div>
+      <p class="pfd-status warn" id="seqWarn" style="font-size:13.5px;margin:8px 0 0" hidden></p>
+      <ul class="gate-list">
+        <li><span class="dot ok"></span>验收（真网格实测 · 120 BPM）：接触松开小指先行越 20mm spread 0.316 拍 / minGap 0.067 拍 / 拇指拖拽 drag 0mm<span class="val">8 序最佳</span></li>
+        <li><span class="dot ok"></span>接触合拢拇指先行到达 spread 0.317 拍 / minGap 0.067 拍 / drag 0mm，与松开镜像对称<span class="val">推荐</span></li>
+        <li><span class="dot warn"></span>同步对照松开 spread 仅 0.108 拍 / drag 27.2mm（接触被整手拖着走），只作表演弹出<span class="val">对照</span></li>
+        <li><span class="dot ok"></span>非接触开花/收拢 8 序全可行，minPair 15.80–16.51mm，峰值角速 312°/s<span class="val">全 PASS</span></li>
+        <li><span class="dot ok"></span>实测权重（开）：sync 0.399 · bloom-obs-A 0.106 · pinky-first 0.102 · edges-in 0.099 · index-first 0.097 · bloom-obs-B 0.080 · thumb-first 0.068 · middle-out 0.051<span class="val">237 视频 · 3355 事件</span></li>
+        <li><span class="dot ok"></span>实测权重（合）：sync 0.338 · pinky-first 0.146 · edges-in 0.127 · bloom-obs-A 0.122 · index-first 0.093 · bloom-obs-B 0.085 · thumb-first 0.054 · middle-out 0.035<span class="val">sync 跨度≤2帧 36.1%</span></li>
+        <li><span class="dot warn"></span>完整序信号弱：真实 corr≥0.7 为 65.1% vs 空模型 60.8%，跨度中位 3.82 帧——默认小错峰 1/16–1/8 拍，不要默认大波浪；首指边际食指最常先动（开 30.2% / 合 28.5%）、合拢小指先行 27.4%<span class="val">小错峰</span></li>
+        <li><span class="dot ok"></span>推荐（接触力学不变，频次只作编舞抽样权重）：松开 pinky-first / 合拢 thumb-first / 开花 bloom-obs-B（备选 A，表演 sync）/ 收拢 pinky-first / 捏松开 index-first 早放（重音）或 pinky-first 支点保留<span class="val">★</span></li>
+      </ul>
+    </div>
+    <figure class="sc-fig">
+      <canvas id="dualFront" width="520" height="520" aria-label="左右独立双轨正面白模"></canvas>
+      <figcaption><b id="dualBeat">第 0.00 / 8 拍 · 120 BPM</b><span id="dualHands">左 五-聚 · 右 五-聚</span></figcaption>
+    </figure>
+  </div>
+
+  </section>
+  <section class="tab-panel" data-panel="selfcheck" hidden>
+  <div class="sec-head" style="margin-top:30px">
+    <h2>自查循环</h2>
+    <span class="vpill pass" style="font-size:13px">样本：新比心（你截图这帧）</span>
+  </div>
+    <div class="sc-grid">
+    <figure class="sc-fig">
+      <img loading="lazy" decoding="async" src="assets/v1-0656.jpg" alt="原视频比心落点帧：双腕张开在两侧，食指在上相触成心顶，中指斜向下汇成心尖">
+      <figcaption><b>视频目标 · v1 f656</b>腕距 316px、心高 82px（高/宽 0.26）；心顶在腕上方 29px，心尖在腕下方 53px。地标目标由这帧的腕/指尖提取坐标换算。</figcaption>
+    </figure>
+    <figure class="sc-fig">
+      <canvas id="scCanvas" width="520" height="520" aria-label="自查循环当前白模姿势"></canvas>
+      <figcaption><b>白模当前姿势</b><span id="scGeom">—</span></figcaption>
+    </figure>
+    <div class="panel sc-side">
+      <h2>地标误差</h2>
+      <div class="sc-err"><span id="scErr">—</span> <small>cm · 综合误差（8 地标 + 接触/角度惩罚）</small></div>
+      <table>
+        <thead><tr><th>地标</th><th>视频目标</th><th>当前偏差</th></tr></thead>
+        <tbody id="scTable"></tbody>
+      </table>
+      <ul class="sc-log" id="scLog"></ul>
+    </div>
+  </div>
+  <div class="sc-strip" id="scStrip" aria-label="自查每一轮的白模快照"></div>
+  <div class="panel" style="margin-top:14px">
+    <h2>手动调整 · 改完看误差，再让它自查</h2>
+    <p class="note" style="margin:0">滑杆直接改白模参数（腕外展 / 腕高 / 前伸 / 手背拱起 / 四指下折 / 食指上拱 / 掌心翻转），右边误差和中间白模实时更新。调到你觉得像了，点「把当前姿势写入手势库」，上方「新比心」就换成这一版。</p>
+    <div class="sc-sliders" id="scSliders"></div>
+    <div class="sc-btns">
+      <button class="primary" id="scRun">↻ 再跑一轮自查循环</button>
+      <button id="scApply">把当前姿势写入手势库</button>
+      <button id="scReset">重置回上一版（窄腕）重跑</button>
+      <button id="scShow">↑ 在白模播放器里看新比心</button>
+    </div>
+    <div id="scNote" role="status" style="color:var(--teal);font-size:13px;min-height:18px;margin-top:10px"></div>
+  </div>
+
+  </section>
+  <section class="tab-panel" data-panel="extract" hidden>
+  <div class="sec-head" style="margin-top:30px"><h2>新视频提取验证台</h2></div>
+  <div class="bench">
+    <div class="stage-card">
+      <div class="stage-top">
+        <div class="seg" id="modeSeg" role="tablist" aria-label="显示模式">
+          <button data-mode="photo" class="on">原图</button>
+          <button data-mode="overlay">骨骼叠加</button>
+          <button data-mode="data">纯数据重建</button>
+        </div>
+        <div class="seg angles" id="angleSeg" aria-label="机位">
+          <button data-angle="0" class="on">正面</button>
+          <button data-angle="45">45°</button>
+          <button data-angle="90">侧面</button>
+        </div>
+      </div>
+      <canvas id="stage" width="720" height="912"></canvas>
+      <div class="stage-bot">
+        <div>
+          <div class="cur" id="curName">—</div>
+          <div class="meta mono" id="curMeta">—</div>
+        </div>
+        <button class="playbtn" id="playBtn">▶ 纯数据编排播放</button>
+      </div>
+    </div>
+
+    <div>
+      <div class="panel">
+        <h2 id="detailTitle">入库门禁</h2>
+        <p class="note" id="detailNote" style="margin:0"></p>
+        <ul class="gate-list" id="gateList"></ul>
+        <button class="wm-showbtn" id="wmShowBtn">↑ 在白模里看这个动作</button>
+      </div>
+      <div class="panel">
+        <h2>入库的那一行数据</h2>
+        <p class="note" style="margin:0">pos 腕位置（米，x 外展 / y 高度 / z 前伸）· d 指方向 · p 掌心法线 · c 五指弯曲 0–1（拇食中无小）。PASS 动作左右手分别使用各自的提取参数进白模；REVIEW 只有单手实测，另一只为镜像补全预览。</p>
+        <div style="overflow-x:auto">
+        <table>
+          <thead><tr><th>手</th><th>pos</th><th>d</th><th>p</th><th>score</th></tr></thead>
+          <tbody id="dataBody"></tbody>
+        </table>
+        </div>
+        <div class="curls" id="curls"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec-head">
+    <h2>本批 14 个动作</h2>
+    <div class="filters" id="filters">
+      <button data-f="all" class="on">全部 14</button>
+      <button data-f="PASS">PASS 9</button>
+      <button data-f="REVIEW">REVIEW 5</button>
+    </div>
+  </div>
+  <div class="grid" id="grid"></div>
+
+  </section>
+  <section class="tab-panel" data-panel="library" hidden>
+  <div class="sec-head"><h2>动作库现在有五层</h2></div>
+  <div class="layers">
+    <div class="layer">
+      <div class="badge pass">真人轨迹层</div>
+      <div class="big">4,294 原子 · 844 簇</div>
+      <div class="layer">
+      <div class="badge pass">真人轨迹层</div>
+      <div class="big">4,294 原子 · 844 簇</div>
+      <p>215 条真人轨迹按节拍切分、聚类去重 80.3%。手势构成：托腮 390、比心 388、比耶 122、合掌 91、交叉 50、挥手 23、指天 14、猫爪 1，未分类 3,215（74.9%，不硬编标签）。这是编排时加权抽取的池子。</p>
+    </div>
+    <div class="layer">
+      <div class="badge pass">语义模板层</div>
+      <div class="big">9 + 1 个双手事件</div>
+      <p>GPT 包的 heart / victory / chin / wave / push / rock / open / sky / fist。</p>
+    </div>
+    <div class="layer">
+      <div class="badge pass">新视频提取层 · 已入白模库</div>
+      <div class="big">14 个 · 9 PASS</div>
+      <p>就是上面这批，现已全部进上方白模库：腕位映射到白模坐标、d/p 作掌向、c 在张掌/握拳模板间插值，左右手各用各的提取参数；接触类的「新比心」不靠提取直映射、也不靠 GPT 模板，改走自查循环对着视频帧地标逐轮逼近（腕张开、手背拱起、食指上拱、中指下汇；尚未相触，误差在自查台实时显示）。</p>
+    </div>
+    <div class="layer">
+      <div class="badge pass">全身编排层 · Claude 附件吸收</div>
+      <div class="big">头三轴 + 脊柱 + 双腿 IK</div>
+      <p>dancer-rig 的 7 个身体姿势、7 个手臂位、6 个手形与 finger-seq 的逐指错峰（六种起动顺序、展开分相、腱联动、左右独立轨道）。</p>
+    </div>
+    <div class="layer">
+      <div class="badge pass">手语手形层 · 本轮验收</div>
+      <div class="big">102 条 · 61+30+11</div>
+      <p>中国手语 61 基本手形、汉语手指字母 30、数字 0–10，借手形编码扩舞蹈池、不冒充手语语义。</p>
+    </div>
+  </div>
+
+  <div class="sec-head"><h2>参数化控制框架：动作 = 参数组合</h2></div>
+  <div class="layers">
+    <div class="layer"><div class="badge pass">框架定义</div><div class="big">七轴</div>
+      <p>动作不再逐个手调代码，而是轴参数的一组取值：手形（手势库/手语102 选形）· 接触锚点（掌根/指尖/胸位左·右心房）· 手臂位置（左右/高度/距身体）· 旋转（轴/方向/速度/掌根间距）· 波浪（相位差/幅度/速度/展开幅度）· 时序（占拍/事件落点/错峰/保持/双手时差）· 身体律动（身体预设+腿节奏轨道）。</p></div>
+    <div class="layer"><div class="badge pass">现有动作的参数表达</div><div class="big">迁移完成</div>
+      <p>手指开花 = 花苞→盛开手形 + 指尖支点锚点 + 波浪轴默认 + 时序（占 6 拍/峰值第 3 拍重拍/收拢落点第 6 拍）；交叠开花 = 半卷→盛开逐指手形 + 双腕接触锚点 + 交叠旋转轴（用户定版重构：双腕叠触不动、掌心相对、同步反向翻转一手下垂一手上翻，卷收小→拇拇指最后，间隔 0.13 拍/指）；比心·左/右心房 = 手背比心手形 + 胸位锚点 + 手臂位置轴 ±85mm；手背比心 = 指尖接触锚点（食/中）；双拳托腮 = 下颌跟随锚点；推掌 = 时序轴峰值/收回落点；手腕波浪 = 波浪轴腕摆动。</p></div>
+    <div class="layer"><div class="badge pass">变异自动验收 + 自动逼近</div><div class="big">audit(动作)</div>
+      <p>新变体（改锚点/位置/旋转/镜像/时序）先过通用审计再看语义：逐帧真网格有向穿透（手对手/手对头颈/手对躯干 ≤0.5mm）、声明接触 ≤5mm、IK/限位/角速度/拍点帧差，拍摄台下方审计面板批量扫全部动作并列出穿模者。</p></div>
+    </div>
+  </div>
+  <div class="sec-head"><h2>入库之后怎么用：三通道锁动作</h2></div>
+  <div class="chan">
+    <figure><img loading="lazy" decoding="async" src="assets/gpt-contact.jpg" alt="白模八姿势接触表：比心、比耶、托腮、波浪、推掌、摇滚、张掌">
+      <figcaption><b>白模</b>数据驱动的姿势序列，120 BPM、8 秒 240 帧，pose51 骨骼随帧导出。</figcaption></figure>
+    <figure><img loading="lazy" decoding="async" src="assets/depth-heart.png" alt="比心帧的灰度深度图，近处亮">
+      <figcaption><b>深度</b>同一三角形光栅化的真值深度，900×900 全段同范围，告诉生成端前后层级。</figcaption></figure>
+    <figure><img loading="lazy" decoding="async" src="assets/mask-heart.png" alt="比心帧手部蒙版，白色为可见双手，心形孔闭合">
+      <figcaption><b>手部蒙版</b>白色为可见手部，心形孔闭合可读；食指、拇指指腹距均为 0.00mm。</figcaption></figure>
+    <figure><img loading="lazy" decoding="async" src="assets/gen-contact.jpg" alt="运镜生成验证接触表">
+      <figcaption><b>生成验证</b>慕白 5 秒生成已验收：比心→比耶→托腮→挥手→比心全程 2 手、掌向正确、表情唯美亲昵、推近运镜跟随。提示词只写角色+表情，不写动作。</figcaption></figure>
+  </div>
+
+  <div class="sec-head"><h2>准确到什么程度，短板在哪</h2></div>
+  <div class="limits">
+    <ul>
+      <li><b>位置准，深度只信层级。</b>腕位、指尖的画面坐标由关键点直接给出；深度 z 左右差可达 0.1–0.25m（光照偏差），入库前对称化，只用相对前后，不当绝对距离。</li>
+      <li><b>接触类不能只靠提取。</b>合十、指尖相触这类，弯曲量 c 是节段角归一化的近似；真正的指腹贴合要语义模板离线求参（GPT 比心距 0；新比心就是反例：提取直映射手指蜷回肩侧，上一版语义求参又把腕收太窄，都没对着视频；现改自查循环——量地标误差、改参数、再量，逐轮逼近视频构型，误差和每轮快照在上方自查台），提取只负责校准腕位高度和大小。</li>
+      <li><b>双手重叠会丢手。</b>本批 5 个 REVIEW 全是这个原因。现已镜像补全进白模库以权重 0 预览——白模里看补全的那只手对不对，复验通过才放开编排权重，不把单手数据冒充双手实测。</li>
+      <li><b>出画姿势完整保留。</b>本批腕位 x 最大 0.38m 未出画；参数不裁剪、不为画幅缩小动作，切 45°/侧面机位（纯数据模式）靠完整 3D 腕位重投影，后续侧面镜头不穿帮。</li>
+      <li><b>门禁数值化。</b>双手检出、score ≥ 0.5、掌法线单位化、腕高对称——上面每个动作的门禁都是页面按入库数据现算的，不是写死的结论。</li>
+      <li><b>五官故意不锁。</b>全身层只给头三轴与露出方向，眉眼嘴交给视频生成按角色图适配——白模硬掰表情反而会和角色图打架。需要 wink、张嘴这类时点，写进生成提示词的表情轨，不进骨骼参数。</li>
+      <li><b>全身层是编排骨架，不是接触求解。</b>顶胯、后仰、屈膝、回眸与逐指错峰适合定律动与构图；指尖相触、心形孔这类毫米级接触仍走语义模板与自查循环，两层不要互相冒充。</li>
+    </ul>
+  </div>
+
+  <footer>迭代与验收记录在项目报告文件中，界面只留现行结论与控件。生视频须用户点头，未派单。</footer>
+  </section>
+</div>
+
+
+
+
+
+
+
+<script>
+/* 首屏优先 + 出错兜底: 引擎顺序加载(失败重试一次并提示);
+   重计算分台懒加载——面板第一次打开才初始化, 不和首屏播放抢主线程;
+   任一分台出错只跳过该台, 其余功能照常。 */
+(function(){
+var seen={};
+window.__notice=function(msg){
+  if(seen[msg])return; seen[msg]=1;
+  var box=document.getElementById('errNotice');
+  if(!box){
+    box=document.createElement('div'); box.id='errNotice'; box.setAttribute('role','alert');
+    box.style.cssText='position:fixed;left:12px;right:12px;z-index:999;'+
+      'bottom:calc(max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)) + 84px);'+
+      'background:#4a1620;color:#ffe9ec;border:1px solid #ff7189;border-radius:12px;'+
+      'padding:10px 14px;font-size:13.5px;line-height:1.55;box-shadow:0 8px 28px rgba(0,0,0,.35)';
+    var btn=document.createElement('button'); btn.textContent='知道了';
+    btn.style.cssText='float:right;margin-left:10px;border:0;border-radius:8px;padding:4px 12px;'+
+      'background:#ff7189;color:#3d0a14;font-weight:800;min-height:32px;cursor:pointer';
+    btn.onclick=function(){box.remove()};
+    box.appendChild(btn);
+    var span=document.createElement('span'); span.id='errNoticeText'; box.appendChild(span);
+    document.body.appendChild(box);
+  }
+  document.getElementById('errNoticeText').textContent=msg;
+};
+window.addEventListener('error',function(e){
+  if(e&&e.message)window.__notice('页面有一处出错，已跳过、不影响播放：'+e.message);
+});
+window.addEventListener('unhandledrejection',function(e){
+  var r=e&&e.reason; window.__notice('页面有一处出错，已跳过、不影响播放：'+(r&&r.message||r||'未知错误'));
+});
+window.__safe=function(name,fn){
+  try{return fn()}catch(err){console.error(name,err);
+    window.__notice(name+'出错，已跳过这一台，其余功能可用');}
+};
+var waiters=[];
+function panelVisible(n){var p=document.querySelector('[data-panel="'+n+'"]');return !!p&&!p.hidden}
+function checkWaiters(){
+  for(var i=waiters.length-1;i>=0;i--){
+    var w=waiters[i];
+    if(w.names.some(panelVisible)){
+      waiters.splice(i,1);
+      (function(fn,name){
+        var run=function(){window.__safe(name,fn)};
+        if(window.requestIdleCallback)requestIdleCallback(run,{timeout:1500});
+        else setTimeout(run,60);
+      })(w.fn,w.name);
+    }
+  }
+}
+window.__whenPanel=function(names,fn,name){
+  waiters.push({names:[].concat(names),fn:fn,name:name||String(names)});
+  checkWaiters();
+};
+function watchPanels(){
+  document.querySelectorAll('.tab-panel').forEach(function(p){
+    new MutationObserver(checkWaiters).observe(p,{attributes:true,attributeFilter:['hidden']});
+  });
+  checkWaiters();
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',watchPanels);
+else watchPanels();
+var srcs=['assets/whitemodel.js','assets/page.js'],loaded=false;
+function next(i,retry){
+  if(i>=srcs.length){loaded=true;return}
+  var s=document.createElement('script'); s.src=srcs[i];
+  s.onload=function(){next(i+1,0)};
+  s.onerror=function(){
+    if(!retry){setTimeout(function(){next(i,1)},700);return}
+    window.__notice('白模引擎加载失败，检查网络后刷新页面重试');
+    var st=document.getElementById('wmStatus');
+    if(st)st.textContent='引擎加载失败，请刷新重试';
+  };
+  document.body.appendChild(s);
+}
+next(0,0);
+setTimeout(function(){
+  if(!loaded&&!window.__studio){
+    var st=document.getElementById('wmStatus');
+    if(st&&st.textContent.indexOf('正在')===0)st.textContent='引擎加载较慢，稍等片刻或刷新重试';
+  }
+},20000);
+})();
+</script>
+</body>
+
+</html>
